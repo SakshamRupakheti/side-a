@@ -1,10 +1,22 @@
 # suni.
 
-A personal listening diary for podcasts, audiobooks and documentaries. Save an episode link, record what stayed with you, and share selected entries at `/u/username`. Editors' picks link to real publisher pages. Every diary starts empty.
+**Keep what you heard.** suni. is a free, open-source listening diary for podcasts, audiobooks and documentaries. Save a link, write down what stayed with you, and choose whether to share a listening postcard.
+
+Try the [public beta](https://suni.ngo-social-studio.workers.dev/) or explore the code below. Your diary starts empty. Imported activity stays private, and a watch or stream is never treated as proof that you finished an episode.
+
+## What works
+
+- A personal collection with a swipeable cover deck, private Liner Notes, reflections and timestamped favorite moments.
+- Spotify and YouTube history import from supported local ZIP, JSON, HTML and CSV exports. The browser reads raw files locally and sends selected normalized episodes only after review.
+- Automatic YouTube artwork, bounded Spotify and approved-publisher metadata lookup, and a resumable **Restore missing covers** action.
+- Public postcards, Discover and Following feeds, listener search, likes, bookmarks, follows and blocks. Public sharing requires explicit choices.
+- A Listening Wall with opt-in ranking, badges and Fresh Voices. Account export and deletion are available in profile settings.
+
+Google sign-in works on the hosted beta. Other OAuth buttons appear only when their credentials are configured. The site runs on Cloudflare Workers and D1; the local setup uses a separate database and local password accounts.
 
 ## Run locally
 
-Use Node.js 24.14 or later in the 24.x line and npm. From the project directory run:
+Use Node.js 24.14 or later in the 24.x line and npm:
 
 ```sh
 npm ci
@@ -13,40 +25,17 @@ npm run db:local
 npm run dev
 ```
 
-Open **http://127.0.0.1:8787**. Choose **Sign in** and **Create a new diary** to create a local account and select a username. The setup script generates a fresh secret in ignored `.dev.vars`. Local data persists under `.wrangler/state`. Rebuild with `npm run build` after changing client files. Wrangler watches Worker code.
+Open http://127.0.0.1:8787, select **Sign in** → **Create a new diary**, and choose a username. The setup script writes a fresh secret to ignored `.dev.vars`. Local data stays under ignored `.wrangler/state`. Rebuild with `npm run build` after changing client files.
 
-## Use the diary
+Run `npm run check` for typecheck, lint, build and tests, then `npm run worker:check` for a Worker dry run. The [swipe lab](http://127.0.0.1:8787/swipe-lab) lets contributors tune gesture physics without changing saved settings.
 
-Open the [local swipe lab](http://127.0.0.1:8787/swipe-lab) to try the homepage carousel with adjustable sensitivity, momentum and damping. Each release reports launch speed, distance from the release point and elapsed time. Lab adjustments apply to the current lab visit.
+## Contribute
 
-1. Choose **Add a listen** and save a title, or paste a source link and select **Import details**. Review the cover, creator, category, original description and duration. You can supply any missing details.
-2. Use **Reflection** to describe the listen in your own words and record what stayed with you. **Moments** accepts optional timestamps in HH:MM:SS. Open the saved title in your archive to revisit it. Personal descriptions, reflections and notes are private. Each moment has a separate sharing control and requires a shared entry and a published profile to appear publicly. A public takeaway appears when you share the entry and publish your profile.
-3. Mark a podcast episode finished to count it toward milestones. Record additional full listens in the replay field. The same provider item can occur once per listener.
-4. Use **Profile settings** to publish the profile, select individual statistics and badges, export JSON, or delete the account. Sign in again if deletion requires a fresh session.
+Bug reports, accessibility findings, provider fixture cases, documentation fixes and focused pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and review expectations, and [SECURITY.md](SECURITY.md) for private vulnerability reporting. A good first issue includes steps to reproduce, expected behavior and the browser or export format involved. Never attach your real listening-history export or credentials to a public issue.
 
-The hosted edition supports Google, Facebook and GitHub sign-in. Each button appears when its server credentials are configured. To add another sign-in method, sign in to the existing diary, open Profile settings, and connect a provider that uses the same email address. Local password sign-up is loopback-only. Discovery searches Podcast Index with configured keys and falls back to Apple’s directory. Directory results open the show page so listeners can select a specific episode.
+The [architecture](docs/architecture.md), [history import design](docs/history-import.md), [deployment runbook](docs/deployment.md) and [cost guardrails](docs/cost-guardrails.md) explain the current code and operations. Deployment requires your own Cloudflare account, D1 database and OAuth client; the repository contains no production secrets.
 
-## Repository
+## License and media
 
-| Path | Purpose |
-| --- | --- |
-| `src/`, `public/` | React interface, locally served fonts and visual assets |
-| `server/` | Hono endpoints, Better Auth, metadata adapters, diary persistence |
-| `shared/` | Client/server types, statuses and milestone thresholds |
-| `migrations/` | Ordered D1 migrations |
-| `tests/` | HTTP integration checks using Wrangler’s isolated local runtime |
-| `.github/workflows/check.yml` | Checks for pushes and pull requests |
-
-## Verify
-
-```sh
-npm run check
-npm run worker:check
-```
-
-The first command type-checks, lints, builds the client and exercises a temporary D1 database. The second produces a local Worker bundle and reports its compressed size. See the [verification record](docs/verification.md), [architecture and schema](docs/architecture.md), [service limits and official references](docs/services.md), and [Cloudflare deployment runbook](docs/deployment.md). The [launch checklist](docs/launch-checklist.md) includes the approval gates, [encrypted backup procedure](docs/zero-dollar-operations.md) and [cost guardrails](docs/cost-guardrails.md).
-
-## License
-
-Application source and original visuals are available under the [MIT license](LICENSE). Third-party packages retain their own licenses. Anybody, DM Sans and IBM Plex Mono use the SIL Open Font License. Podcast names and editorial links identify their respective publishers.
+Application code and original suni. visuals are licensed under [MIT](LICENSE). Bundled fonts have their own [license notices](public/licenses). Podcast names, episode metadata and provider cover images belong to their respective owners and are used as references to the original sources. Do not include someone else's private history, tokens or copyrighted episode media in contributions.
 

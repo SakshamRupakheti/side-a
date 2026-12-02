@@ -12,7 +12,7 @@ Open **Import listening history** from My Archive, profile settings or an empty 
 
 YouTube recognition combines episode titles, channels, known creator aliases and repeated episode patterns within the selected export. Duration supports weak podcast signals. Shorts, music and ordinary videos are excluded. Titles or stable IDs missing from all selected files can leave records unrecognized. Dates and duration stay empty when unavailable. A stream or watch event alone cannot establish completion.
 
-The four initial creator families are Raj Shamani / Figuring Out, Ranveer Allahbadia / BeerBiceps / The Ranveer Show, Sushant Pradhan, and Sanjay Silwal Gupta / ON AIR. Takeout structures and localized filenames vary. The MVP recognizes English filenames and episode cues. Spotify files without stable episode IDs and playlist IDs without titles need corroborating data. There are no per-item metadata lookups, inferred artwork or paid classifiers.
+The four initial creator families are Raj Shamani / Figuring Out, Ranveer Allahbadia / BeerBiceps / The Ranveer Show, Sushant Pradhan, and Sanjay Silwal Gupta / ON AIR. Takeout structures and localized filenames vary. The MVP recognizes English filenames and episode cues. Spotify files without stable episode IDs and playlist IDs without titles need corroborating data. Imports use validated YouTube IDs for thumbnails; Spotify and approved publisher artwork can be resolved later in bounded batches. There are no paid classifiers.
 
 ## Storage and limits
 
