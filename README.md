@@ -6,6 +6,7 @@ Try the [public beta](https://suni.ngo-social-studio.workers.dev/) or explore th
 
 ## What works
 
+- Regional Apple Podcasts charts in **Trending** with category filtering and private saves. See the [discovery architecture](docs/architecture.md#regional-podcast-discovery).
 - A personal collection with a swipeable cover deck, private Liner Notes, reflections and timestamped favorite moments.
 - Spotify and YouTube history import from supported local ZIP, JSON, HTML and CSV exports. The browser reads raw files locally and sends selected normalized episodes only after review.
 - Automatic YouTube artwork, bounded Spotify and approved-publisher metadata lookup, and a resumable **Restore missing covers** action.
@@ -38,4 +39,3 @@ The [architecture](docs/architecture.md), [history import design](docs/history-i
 ## License and media
 
 Application code and original suni. visuals are licensed under [MIT](LICENSE). Bundled fonts have their own [license notices](public/licenses). Podcast names, episode metadata and provider cover images belong to their respective owners and are used as references to the original sources. Do not include someone else's private history, tokens or copyrighted episode media in contributions.
-

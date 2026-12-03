@@ -5,7 +5,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { X, ArrowUpRight, BookOpen, Compass, Plus } from "lucide-react";
+import {
+  X,
+  ArrowUpRight,
+  BookOpen,
+  Compass,
+  TrendingUp,
+  Plus,
+} from "lucide-react";
 import type { Profile } from "../shared/diary";
 import type { SocialProvider } from "../shared/sign-in";
 
@@ -178,6 +185,13 @@ export function Header({
             href="/discover"
           >
             <Compass /> Explore
+          </a>
+          <a
+            href="/trending"
+            aria-current={active === "trending" ? "page" : undefined}
+            className={active === "trending" ? "current" : ""}
+          >
+            <TrendingUp /> Trending
           </a>
           <button className="nav-add" onClick={add} aria-label="Add a listen">
             <span className="nav-add-surface">

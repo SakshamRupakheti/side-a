@@ -28,3 +28,17 @@ A future importer can attach additional source links to a canonical item, submit
 
 One workers.dev hostname serves the site and authentication callbacks. Local Wrangler uses a separate SQLite-backed D1 database. Production uses OAuth without an email delivery service. Email/password sign-up is available only in local development on loopback for end-to-end testing. Third-party timeouts allow manual metadata entry, and directory search can switch providers independently of saving an entry.
 
+
+## Regional podcast discovery
+
+The public Trending page reads the top 25 shows in the US, UK, India or Nepal from Apple's storefront RSS charts. The Worker validates the country before fetching a fixed URL. It requests an hour of upstream edge caching and shares results in each warm isolate for an hour. Provider failures have a 30-second cooldown. Reading charts requires no database access, scheduled jobs, API keys or paid calls. [Apple US feed](https://itunes.apple.com/us/rss/toppodcasts/limit=25/json)
+
+Positions follow the order supplied by Apple, including when visitors narrow the list to a category. The time displayed comes from the feed. These are regional show charts. Spotify publishes its own charts and Podcast Index offers credentialed discovery, but neither is required by this feature. Show links use a storefront-independent Apple ID. Saving opens the existing Liner Notes composer with a private, saved-for-later draft. The existing unique owner/media constraint protects repeated saves of the chart link. Other providers' editions are separate records.
+
+Discovery was verified with live feeds, the local Worker and isolated D1 in Edge at 375px and 1440px, including regional filtering, decoded covers, a private save, duplicate rejection and retry after a failed chart request. Unit tests cover source position preservation and cache behavior.
+
+## Operational metrics
+
+D1 persists authentication, profiles and diary records. Additional tables project favorite moments, collection sizes and show statistics. Social tables store postcards, follows, blocks, likes, bookmarks and reports. Search indexes, timeline and wall projections support public discovery. The cover-provider table coordinates metadata requests. Access to private entries follows the authenticated owner. Public queries apply visibility and sharing rules.
+
+Workers request/error analytics and D1 row metrics measure infrastructure usage. They cannot measure unique readers or page views. The app ships without a browser analytics beacon. Cloudflare Web Analytics supports a free privacy-focused beacon with a per-site configuration. On workers.dev it can be installed manually after site setup with narrowly scoped CSP changes. It starts collecting after installation. Review tracking scope for private and user-specific routes first. [Analytics setup](https://developers.cloudflare.com/web-analytics/get-started/) · [Free-tier limits](cost-guardrails.md)

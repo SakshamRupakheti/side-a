@@ -68,7 +68,7 @@ export function safeArt(raw: string) {
       !u.username &&
       !u.password &&
       !u.port &&
-      (/\.(scdn\.co|spotifycdn\.com|ytimg\.com)$/.test(u.hostname) ||
+      (/\.(scdn\.co|spotifycdn\.com|ytimg\.com|mzstatic\.com)$/.test(u.hostname) ||
         publisherHosts.includes(u.hostname))
       ? u.href
       : "";
