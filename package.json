@@ -11,6 +11,7 @@
     "setup:local": "node scripts/setup-local.mjs",
     "db:local": "wrangler d1 migrations apply side-a --local",
     "build": "vite build",
+    "build:release": "npm run build && node scripts/snapshot-charts.mjs",
     "dev": "npm run build && wrangler dev --ip 127.0.0.1 --port 8787",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

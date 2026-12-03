@@ -106,7 +106,19 @@ app.get("/api/trending", async (c) => {
   const region = z
     .enum(["us", "gb", "in", "np"])
     .parse(c.req.query("country") ?? "us");
-  return c.json(await regionalChart(region));
+  try {
+    return c.json(await regionalChart(region));
+  } catch (error) {
+    const snapshot = await c.env.ASSETS.fetch(
+      new URL("/charts/" + region + ".json", c.req.url),
+    );
+    if (
+      !snapshot.ok ||
+      !snapshot.headers.get("content-type")?.includes("application/json")
+    )
+      throw error;
+    return c.json(await snapshot.json());
+  }
 });
 app.get("/api/session", async (c) => {
   const enabled = methods(c.env);

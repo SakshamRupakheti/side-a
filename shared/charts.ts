@@ -14,6 +14,7 @@ export interface ChartShow {
   url: string;
 }
 export interface Chart {
+  snapshot?: boolean;
   updated: string | null;
   shows: ChartShow[];
 }

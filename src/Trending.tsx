@@ -97,6 +97,7 @@ function RegionalList({
       </label>
       <p className="muted">
         {regions[region]} · Top 25 ·{" "}
+        {chart.snapshot && "Last available chart · "}{" "}
         {chart.updated
           ? "Updated " + new Date(chart.updated).toLocaleString()
           : "Update time unavailable"}

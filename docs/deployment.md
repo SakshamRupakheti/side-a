@@ -37,7 +37,7 @@ The following commands change production. Confirm the account, database, Worker 
 ```sh
 npx wrangler d1 migrations list DB --env production --remote
 npx wrangler d1 migrations apply DB --env production --remote
-npm run build
+npm run build:release
 npx wrangler deploy --env production --secrets-file .env.production
 ```
 
@@ -51,3 +51,4 @@ Before a schema change, record a D1 recovery point and export a backup to an own
 
 Owner exports contain personal listening data. Account deletion removes live account records and their dependent diary records. Infrastructure backups age out according to Cloudflare’s retention window. The MVP reads one listener’s history at a time. Monitor query volume, storage and response size as individual diaries grow.
 
+The release build packages a timestamped Apple chart for each supported country alongside the static assets. Trending displays this copy with a last-available label when the live lookup fails. Each release refreshes the snapshots.
