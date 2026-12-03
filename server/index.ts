@@ -1,5 +1,6 @@
 import { social, viewer, socialDocument } from "./social";
 import { importBatch, importScope, savedIdentities } from "./history";
+import { regionalChart } from "./charts";
 import { coverStatus, repairCover } from "./artwork";
 import { createMiddleware } from "hono/factory";
 import { Hono } from "hono";
@@ -100,6 +101,12 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => {
   throw new HTTPException(404, {
     message: "Authentication route unavailable.",
   });
+});
+app.get("/api/trending", async (c) => {
+  const region = z
+    .enum(["us", "gb", "in", "np"])
+    .parse(c.req.query("country") ?? "us");
+  return c.json(await regionalChart(region));
 });
 app.get("/api/session", async (c) => {
   const enabled = methods(c.env);

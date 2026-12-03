@@ -26,6 +26,7 @@ import { EntryComposer } from "./EntryComposer";
 import "./style.css";
 import "./composer.css";
 
+const Trending = React.lazy(() => import("./Trending"));
 const Social = React.lazy(() => import("./Social"));
 const HistoryImport = React.lazy(() => import("./HistoryImport"));
 type Collection = {
@@ -88,6 +89,7 @@ function App() {
     [pub, setPub] = useState<PublicPage | null>(null);
   const path = location.pathname.replace(/\/$/, "") || "/",
     isPublic = path.startsWith("/u/"),
+    trending = path === "/trending",
     discover = path === "/discover",
     social =
       ["/feed", "/people"].includes(path) ||
@@ -181,7 +183,7 @@ function App() {
     setSelected(undefined);
     setDraft(d);
     setCreating(true);
-    setModal(session?.user ? "entry" : "auth");
+    setModal(session?.user || trending ? "entry" : "auth");
   }
   function compose() {
     if (isPublic) {
@@ -373,6 +375,7 @@ function App() {
   }
   const unknown = !(
     isPublic ||
+    trending ||
     social ||
     discover ||
     lab ||
@@ -386,7 +389,15 @@ function App() {
       </a>
       {path === "/" && <Entrance />}
       <Header
-        active={isPublic || lab ? "" : discover ? "discover" : "diary"}
+        active={
+          isPublic || lab
+            ? ""
+            : trending
+              ? "trending"
+              : discover
+                ? "discover"
+                : "diary"
+        }
         session={session}
         open={access}
         add={compose}
@@ -432,6 +443,10 @@ function App() {
             <h1>Page unavailable.</h1>
             <a href="/">Return to the diary</a>
           </section>
+        ) : trending ? (
+          <React.Suspense fallback={<p role="status">Opening charts…</p>}>
+            <Trending save={add} />
+          </React.Suspense>
         ) : social ? (
           <React.Suspense
             fallback={<p role="status">Opening social discovery…</p>}
@@ -488,7 +503,7 @@ function App() {
             <Shelf save={add} />
           </div>
         )}
-        {cursor && !lab && !discover && (
+        {cursor && !lab && !trending && !discover && (
           <button className="button" disabled={paging} onClick={loadMore}>
             {paging ? "Loading…" : "Load more listens"}
           </button>
