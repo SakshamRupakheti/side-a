@@ -1,3 +1,4 @@
+import { resonance, recordListen } from "./resonance";
 import { saveProgress } from "./playback-progress";
 import { resolvePlayback } from "./playback";
 import { validProgress, webUrl, type Progress } from "../shared/playback";
@@ -131,6 +132,7 @@ app.get("/api/session", async (c) => {
   if (!data)
     return c.json({
       methods: enabled,
+      resonanceAvailable: c.env.DISABLE_RESONANCE !== "true",
       linkedProviders: [],
       user: null,
       profile: null,
@@ -143,6 +145,7 @@ app.get("/api/session", async (c) => {
   ]);
   return c.json({
     methods: enabled,
+    resonanceAvailable: c.env.DISABLE_RESONANCE !== "true",
     playbackScope: await importScope(data.user.id),
     linkedProviders: providers.results.map((row) => row.provider_id),
     user: { name: data.user.name, email: data.user.email },
@@ -194,6 +197,7 @@ const requireSession = createMiddleware<AppEnv>(async (c, next) => {
 });
 app.use("/api/me/*", requireSession);
 app.use("/api/search", requireSession);
+app.route("/api/me/resonance", resonance);
 app.post("/api/playback", async (c) => {
   if (c.env.DISABLE_LOOKUPS === "true")
     return c.json({ error: "Publisher lookups are paused." }, 503);
@@ -242,12 +246,23 @@ app.put("/api/me/playback", async (c) => {
     JSON.stringify(progress).length > 14000
   )
     return c.json({ error: "Invalid playback progress." }, 400);
-  if (!(await saveProgress(c.env.DB, owner, progress)))
+  let resonanceUpdate: Promise<boolean> | undefined;
+  if (
+    !(await saveProgress(c.env.DB, owner, progress, (saved, previous) => {
+      if (c.env.DISABLE_RESONANCE !== "true")
+        resonanceUpdate = recordListen(c.env.DB, owner, saved, previous).catch(
+          () => false,
+        );
+    }))
+  )
     return c.json(
       { error: "Playback changed on another device. Try again." },
       409,
     );
-  return c.json({ saved: true });
+  return c.json({
+    saved: true,
+    resonanceChanged: (await resonanceUpdate) || false,
+  });
 });
 app.get("/api/search", async (c) => {
   const term = z.string().trim().min(2).max(100).parse(c.req.query("q"));
@@ -442,6 +457,14 @@ app.get("/api/me/export", async (c) => {
         .bind(owner)
         .all<{ payload: string }>()
     ).results.map((r) => JSON.parse(r.payload)),
+    resonance: JSON.parse(
+      (
+        await db
+          .prepare("SELECT payload FROM resonance_profile WHERE owner=?")
+          .bind(owner)
+          .first<{ payload: string }>()
+      )?.payload ?? "null",
+    ),
     exported_at: new Date().toISOString(),
     user: { name: c.get("name"), email: c.get("email") },
     accounts: accounts.results,

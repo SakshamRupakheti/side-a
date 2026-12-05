@@ -6,6 +6,7 @@ export async function saveProgress(
   db: D1Database,
   owner: string,
   next: Progress,
+  onSaved?: (saved: Progress, previous: Progress | undefined) => void,
 ) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const row = await db
@@ -47,7 +48,10 @@ export async function saveProgress(
           )
           .bind(owner, next.item.url, latest.updated, payload)
           .run();
-    if (result.meta.changes) return true;
+    if (result.meta.changes) {
+      onSaved?.(JSON.parse(payload), old);
+      return true;
+    }
   }
   return false;
 }

@@ -34,7 +34,7 @@ Run `npm run check` for typecheck, lint, build and tests, then `npm run worker:c
 
 Bug reports, accessibility findings, provider fixture cases, documentation fixes and focused pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and review expectations, and [SECURITY.md](SECURITY.md) for private vulnerability reporting. A good first issue includes steps to reproduce, expected behavior and the browser or export format involved. Never attach your real listening-history export or credentials to a public issue.
 
-The [architecture](docs/architecture.md), [history import design](docs/history-import.md), [local playback guide](docs/unified-playback.md), [deployment runbook](docs/deployment.md) and [cost guardrails](docs/cost-guardrails.md) explain the current code and operations. Deployment requires your own Cloudflare account, D1 database and OAuth client; the repository contains no production secrets.
+The [architecture](docs/architecture.md), [history import design](docs/history-import.md), [local playback guide](docs/unified-playback.md), [Resonance recommendations](docs/resonance.md), [deployment runbook](docs/deployment.md) and [cost guardrails](docs/cost-guardrails.md) explain the current code and operations. Deployment requires your own Cloudflare account, D1 database and OAuth client; the repository contains no production secrets.
 
 ## License and media
 

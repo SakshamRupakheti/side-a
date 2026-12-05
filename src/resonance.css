@@ -1,0 +1,126 @@
+.resonance {
+  margin: clamp(2rem, 5vw, 5rem) 0;
+  padding: 1.6rem 0;
+  border-block: 1px solid var(--rule);
+}
+.res-head,
+.res-list li,
+.res-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.res-head,
+.res-list li {
+  justify-content: space-between;
+}
+.res-head h2 {
+  font: 650 clamp(2rem, 4vw, 3.2rem)/1.06 var(--display);
+  margin: 0.4rem 0;
+}
+.res-head h2 span {
+  color: var(--red);
+}
+.res-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.2rem 0;
+}
+.res-list li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--rule);
+}
+.res-list li > div:first-child {
+  flex: 1 1 17rem;
+  min-width: 0;
+}
+.res-list h3 {
+  margin: 0.25rem 0;
+  font: 600 1.15rem/1.25 var(--display);
+  overflow-wrap: anywhere;
+}
+.res-list small {
+  color: var(--gold);
+  font: 0.72rem var(--mono);
+}
+.res-list p,
+.res-form small {
+  color: var(--soft);
+  font-size: 0.84rem;
+}
+.res-actions {
+  gap: 0.65rem;
+}
+.res-actions button,
+.res-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 44px;
+}
+.res-actions button[aria-pressed="true"] {
+  color: var(--gold);
+}
+.res-form {
+  display: grid;
+  gap: 1rem;
+}
+.res-form fieldset {
+  margin: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--rule);
+}
+.res-form fieldset label {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.8rem;
+  gap: 0.4rem;
+  min-height: 44px;
+}
+.res-form input[type="checkbox"] {
+  width: 1rem;
+  accent-color: var(--gold);
+}
+.res-form > label {
+  display: grid;
+  gap: 0.35rem;
+}
+.res-form input,
+.res-form select {
+  max-width: 100%;
+}
+.res-actions button:focus-visible,
+.res-list a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  .res-list li {
+    align-items: start;
+    gap: 0.35rem;
+  }
+  .res-actions {
+    gap: 0.45rem;
+  }
+  .res-list .res-actions {
+    font-size: 0.86rem;
+  }
+}
+.res-shows {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  margin-top: 1rem;
+}
+.res-shows small {
+  color: var(--soft);
+}
+.res-shows a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  font-size: 0.9rem;
+}

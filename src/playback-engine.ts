@@ -181,11 +181,17 @@ export class PlaybackEngine {
         (sync && updated - this.lastServer > 15000))
     ) {
       this.lastServer = updated;
-      void api("/me/playback", "PUT", { scope: this.scope, progress }).catch(
-        () => {
+      void api<{ resonanceChanged?: boolean }>("/me/playback", "PUT", {
+        scope: this.scope,
+        progress,
+      })
+        .then((r) => {
+          if (r.resonanceChanged)
+            window.dispatchEvent(new Event("suni-resonance-changed"));
+        })
+        .catch(() => {
           this.lastServer = 0;
-        },
-      );
+        });
     }
     this.dirty = false;
   }

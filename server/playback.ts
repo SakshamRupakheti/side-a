@@ -1,3 +1,4 @@
+import { byUrl as catalogEpisodes } from "../shared/resonance-library.ts";
 import { Parser } from "htmlparser2";
 import {
   exactEpisode,
@@ -225,6 +226,21 @@ export async function resolvePlayback(
 ): Promise<Resolution> {
   const src = sourceInfo(raw),
     key = identity(raw);
+  const indexed = catalogEpisodes.get(raw);
+  if (indexed?.audio && !catalog)
+    return {
+      episodes: [],
+      match: {
+        url: indexed.url,
+        title: indexed.title,
+        creator: indexed.creator,
+        artwork: "",
+        audio: indexed.audio,
+        feed: "",
+        guid: indexed.id,
+        aliases: [],
+      },
+    };
   const onBeing =
     "https://onbeing.org/programs/robin-wall-kimmerer-the-intelligence-of-plants-2022/";
   if (key === identity(onBeing) && !catalog)

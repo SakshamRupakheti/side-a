@@ -51,6 +51,7 @@ export async function api<T>(
 }
 export type Session = {
   playbackScope?: string;
+  resonanceAvailable?: boolean;
   linkedProviders: string[];
   user: { name: string; email: string } | null;
   profile: Profile | null;

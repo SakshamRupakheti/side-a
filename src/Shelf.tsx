@@ -1,6 +1,7 @@
 import { PlayAction, PublisherShelf } from "./Playback";
 import { ArrowUpRight, ArrowRight, BookmarkPlus, Search } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+const Resonance = lazy(() => import("./Resonance"));
 import { api, ErrorText, useAction } from "./ui";
 import { formats, rooms, type Draft } from "../shared/diary";
 import { picks, draftFromPick } from "./picks";
@@ -94,7 +95,13 @@ export function Discover({
   save,
   signedIn,
   signIn,
+  resonance,
+  scope,
+  email,
 }: {
+  resonance?: boolean;
+  scope?: string;
+  email?: string;
   save: (d: Draft) => void;
   signedIn: boolean;
   signIn: () => void;
@@ -155,6 +162,17 @@ export function Discover({
         </form>
         <ErrorText text={act.error} />
       </section>
+      {resonance && (
+        <Suspense fallback={null}>
+          <Resonance
+            key={scope || "guest"}
+            scope={scope}
+            email={email}
+            save={save}
+            signIn={signIn}
+          />
+        </Suspense>
+      )}
       {result && (
         <section className="listsection">
           <h2>Directory results</h2>

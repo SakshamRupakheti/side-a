@@ -573,6 +573,7 @@ function App() {
               <HistoryImport
                 key={session.user.email}
                 owner={session.user.email}
+                resonance={session.resonanceAvailable}
               />
             </React.Suspense>
           ) : (
@@ -591,7 +592,14 @@ function App() {
             !error && <p role="status">Opening profile…</p>
           )
         ) : discover ? (
-          <Discover save={add} signedIn={!!session?.user} signIn={access} />
+          <Discover
+            save={add}
+            signedIn={!!session?.user}
+            signIn={access}
+            resonance={session?.resonanceAvailable}
+            scope={session?.playbackScope}
+            email={session?.user?.email}
+          />
         ) : !session ? null : session.user ? (
           diary ? (
             <Journal
@@ -686,6 +694,7 @@ function App() {
               history.pushState(null, "", "/");
             }
             setChange(result);
+            window.dispatchEvent(new Event("suni-resonance-changed"));
             setSaved(
               result.kind === "created"
                 ? "Added to your collection."
