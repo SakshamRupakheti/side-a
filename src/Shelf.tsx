@@ -1,5 +1,7 @@
+import { PlayAction, PublisherShelf } from "./Playback";
 import { ArrowUpRight, ArrowRight, BookmarkPlus, Search } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+const Resonance = lazy(() => import("./Resonance"));
 import { api, ErrorText, useAction } from "./ui";
 import { formats, rooms, type Draft } from "../shared/diary";
 import { picks, draftFromPick } from "./picks";
@@ -59,6 +61,11 @@ export function Shelf({
                       </a>
                     </h3>
                     <p>{p.show}</p>
+                    {p.kind === "podcast" && (
+                      <PlayAction
+                        item={{ ...p, artwork: "/art/" + p.art + ".webp" }}
+                      />
+                    )}
                     {full && (
                       <>
                         <p className="why">{p.why}</p>
@@ -88,7 +95,13 @@ export function Discover({
   save,
   signedIn,
   signIn,
+  resonance,
+  scope,
+  email,
 }: {
+  resonance?: boolean;
+  scope?: string;
+  email?: string;
   save: (d: Draft) => void;
   signedIn: boolean;
   signIn: () => void;
@@ -149,6 +162,17 @@ export function Discover({
         </form>
         <ErrorText text={act.error} />
       </section>
+      {resonance && (
+        <Suspense fallback={null}>
+          <Resonance
+            key={scope || "guest"}
+            scope={scope}
+            email={email}
+            save={save}
+            signIn={signIn}
+          />
+        </Suspense>
+      )}
       {result && (
         <section className="listsection">
           <h2>Directory results</h2>
@@ -157,22 +181,25 @@ export function Discover({
             <p>No shows found. Try another title or creator.</p>
           )}
           {result.results.map((s, i) => (
-            <a
-              key={s.url + i}
-              className="result"
-              target="_blank"
-              rel="noreferrer"
-              href={s.url}
-            >
-              <span>
-                <b>{s.title}</b>
-                <small>{s.creator}</small>
-              </span>
-              <ArrowUpRight />
-            </a>
+            <div key={s.url + i}>
+              <a
+                className="result"
+                target="_blank"
+                rel="noreferrer"
+                href={s.url}
+              >
+                <span>
+                  <b>{s.title}</b>
+                  <small>{s.creator}</small>
+                </span>
+                <ArrowUpRight />
+              </a>
+              <PlayAction item={{ ...s, artwork: "" }} show />
+            </div>
           ))}
         </section>
       )}
+      <PublisherShelf />
       <Shelf full save={save} />
     </>
   );

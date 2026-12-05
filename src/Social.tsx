@@ -1,3 +1,4 @@
+import { PlayAction } from "./Playback";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Bookmark, Heart, UsersRound } from "lucide-react";
@@ -216,6 +217,7 @@ function PostCard({
       </div>
       <SleeveBody item={post} url={post.url} link={"/p/" + post.id} />
       <div className="sleeve-actions">
+        {post.kind === "podcast" && <PlayAction item={post} />}
         <button
           disabled={busy}
           aria-pressed={!!post.liked}

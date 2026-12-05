@@ -8,6 +8,7 @@ export interface Env {
   ASSETS: Fetcher;
   SOCIAL_READ_LIMIT?: string;
   DISABLE_LOOKUPS?: string;
+  DISABLE_RESONANCE?: string;
   DISABLE_HISTORY_IMPORT?: string;
   PUBLISHER_METADATA_HOSTS?: string;
   BETTER_AUTH_SECRET: string;

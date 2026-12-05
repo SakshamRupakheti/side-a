@@ -1,3 +1,4 @@
+import { library } from "../shared/resonance-library.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -76,6 +77,101 @@ test(
       b = await signup("noel");
     assert.ok(a);
     assert.ok(b);
+    await request("/me/playback", "GET", undefined, "", 401);
+    const { scope } = (await request("/me/playback", "GET", undefined, a)).data;
+    const progress = {
+      item: {
+        url: "https://example.org/episode",
+        title: "Private playback",
+        creator: "Fixture",
+        artwork: "",
+      },
+      duration: 120,
+      position: 10,
+      spans: [[0, 10]],
+      complete: false,
+      updated: Date.now(),
+    };
+    await request("/me/playback", "PUT", { scope, progress }, b, 403);
+    await request(
+      "/me/playback",
+      "PUT",
+      { scope, progress: { ...progress, position: -1 } },
+      a,
+      400,
+    );
+    await request("/me/playback", "PUT", { scope, progress }, a);
+    await request(
+      "/me/playback",
+      "PUT",
+      {
+        scope,
+        progress: { ...progress, position: 1, updated: progress.updated - 1 },
+      },
+      a,
+    );
+    assert.equal(
+      (await request("/me/playback", "GET", undefined, a)).data.items[0]
+        .position,
+      10,
+    );
+    assert.deepEqual(
+      (await request("/me/playback", "GET", undefined, b)).data.items,
+      [],
+    );
+    assert.equal(
+      (await request("/me/export", "GET", undefined, a)).data.playback.length,
+      1,
+    );
+    const eligible = library.find((i) => i.audio);
+    const enable = {
+      scope,
+      update: {
+        action: "enable",
+        prefs: {
+          topics: ["Engineering"],
+          languages: ["en"],
+          favorites: [],
+          duration: "any",
+        },
+      },
+    };
+    await request("/me/resonance", "GET", undefined, "", 401);
+    await request("/me/resonance", "PUT", enable, b, 403);
+    const initial = (await request("/me/resonance", "GET", undefined, a)).data;
+    assert.equal(initial.taste.enabled, false);
+    const match = (await request("/playback", "POST", { url: eligible.url }))
+      .data.match;
+    assert.equal(match.audio, eligible.audio);
+    await request("/me/resonance", "PUT", enable, a);
+    const changeTaste = (update) =>
+      request("/me/resonance", "PUT", { scope, update }, a);
+    await changeTaste({
+      action: "import",
+      records: [{ id: eligible.id, value: 2, at: Date.now() }],
+    });
+    await changeTaste({ action: "feedback", id: eligible.id, value: 5 });
+    const stamp = {
+      ...progress,
+      item: { ...progress.item, url: eligible.url, publisherUrl: eligible.url },
+      position: 95,
+      spans: [[0, 95]],
+      complete: false,
+    };
+    await request("/me/playback", "PUT", { scope, progress: stamp }, a);
+    const stored = (await request("/me/export", "GET", undefined, a)).data
+      .resonance;
+    assert.equal(stored.signals[eligible.id].playback.value, 2);
+    assert.equal(stored.signals[eligible.id].import.value, 2);
+    assert.equal(
+      (await request("/me/resonance", "GET", undefined, b)).data.taste.enabled,
+      false,
+    );
+    await request("/me/resonance", "DELETE", { scope }, a);
+    assert.equal(
+      (await request("/me/export", "GET", undefined, a)).data.resonance,
+      null,
+    );
     const profile = {
       username: "mira",
       display_name: "Mira",

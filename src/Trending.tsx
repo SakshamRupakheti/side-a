@@ -1,3 +1,4 @@
+import { PlayAction } from "./Playback";
 import { useEffect, useState } from "react";
 import { blank, type Draft } from "../shared/diary";
 import { regions, type Region, type Chart } from "../shared/charts";
@@ -124,6 +125,7 @@ function RegionalList({
                 <a href={s.url} target="_blank" rel="noreferrer">
                   {s.title}
                 </a>
+                <PlayAction item={s} show />
                 <small>
                   {[s.creator, s.genre].filter(Boolean).join(" · ")}
                 </small>

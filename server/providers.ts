@@ -1,3 +1,4 @@
+import { publisherArtHosts } from "../shared/playback.ts";
 import { providerJson } from "./provider-json.ts";
 import type { Env } from "./auth";
 import { richDetails, publisherHosts } from "./media-details.ts";
@@ -68,8 +69,11 @@ export function safeArt(raw: string) {
       !u.username &&
       !u.password &&
       !u.port &&
-      (/\.(scdn\.co|spotifycdn\.com|ytimg\.com|mzstatic\.com)$/.test(u.hostname) ||
-        publisherHosts.includes(u.hostname))
+      (/\.(scdn\.co|spotifycdn\.com|ytimg\.com|mzstatic\.com)$/.test(
+        u.hostname,
+      ) ||
+        publisherHosts.includes(u.hostname) ||
+        publisherArtHosts.includes(u.hostname))
       ? u.href
       : "";
   } catch {
