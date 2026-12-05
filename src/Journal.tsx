@@ -1,3 +1,4 @@
+import { PlayAction } from "./Playback";
 import { clockTime } from "../shared/experience";
 import { RecordView } from "./RecordView";
 import { SharePoster } from "./SharePoster";
@@ -197,6 +198,9 @@ export function Journal({
                       )}
                       {e.rating && <span>{e.rating}/5</span>}
                       {e.replays > 0 && <span>{e.replays} replays</span>}
+                      {e.kind === "podcast" && (
+                        <PlayAction item={{ ...e, entryId: e.id }} />
+                      )}
                       {e.url && (
                         <a href={e.url} target="_blank" rel="noreferrer">
                           Open source <ArrowUpRight />
@@ -276,6 +280,7 @@ export function Published({ page }: { page: PublicPage }) {
                   </ol>
                 </div>
               )}
+              {e.kind === "podcast" && <PlayAction item={e} />}
               {e.rating && <p>Rating {e.rating}/5</p>}
               {e.url && (
                 <a

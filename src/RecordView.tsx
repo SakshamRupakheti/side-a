@@ -1,3 +1,4 @@
+import { PlayAction } from "./Playback";
 import { ArrowUpRight, LockKeyhole } from "lucide-react";
 import { statuses, type Entry } from "../shared/diary";
 import { durationWords, momentDestination } from "../shared/experience";
@@ -35,6 +36,9 @@ export function RecordView({
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {entry.kind === "podcast" && (
+          <PlayAction before={close} item={{ ...entry, entryId: entry.id }} />
+        )}
         {entry.url && (
           <a
             className="plainlink"

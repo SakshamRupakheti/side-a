@@ -37,6 +37,7 @@ type Props = {
   initial?: Draft;
   entry?: Entry;
   focusNote: boolean;
+  focusMoment?: boolean;
   signedIn: boolean;
   authenticate: (draft: Draft) => void;
   close: () => void;
@@ -47,6 +48,7 @@ export function EntryComposer({
   initial,
   entry,
   focusNote,
+  focusMoment,
   signedIn,
   authenticate,
   close,
@@ -59,7 +61,7 @@ export function EntryComposer({
         import_key: initial?.import_key ?? crypto.randomUUID(),
       },
   );
-  const [step, setStep] = useState(focusNote ? 1 : 0);
+  const [step, setStep] = useState(focusMoment ? 2 : focusNote ? 1 : 0);
   const [duration, setDuration] = useState(
     draft.experience.duration_seconds
       ? clockTime(draft.experience.duration_seconds)
@@ -70,6 +72,7 @@ export function EntryComposer({
   >(draft.experience.duration_origin ?? "unknown");
   const initialValues = useRef({ draft, duration });
   const dirty =
+    !!focusMoment ||
     !!initial?.import_key ||
     initialValues.current.draft !== draft ||
     duration !== initialValues.current.duration;

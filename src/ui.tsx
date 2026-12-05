@@ -50,6 +50,7 @@ export async function api<T>(
   return data as T;
 }
 export type Session = {
+  playbackScope?: string;
   linkedProviders: string[];
   user: { name: string; email: string } | null;
   profile: Profile | null;

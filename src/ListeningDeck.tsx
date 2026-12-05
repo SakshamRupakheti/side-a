@@ -1,3 +1,4 @@
+import { PlayAction } from "./Playback";
 import {
   useState,
   useEffect,
@@ -317,6 +318,17 @@ export function ListeningDeck({
             <span>{chosen.byline}</span>
           </div>
           <div className="rail-actions">
+            {chosen.kind === "podcast" && (
+              <PlayAction
+                item={{
+                  url,
+                  title: chosen.title,
+                  creator: chosen.byline,
+                  artwork: chosen.artwork,
+                  entryId: entry?.id,
+                }}
+              />
+            )}
             {entry ? (
               <button onClick={() => personal?.open(entry.id, false)}>
                 <BookOpen />

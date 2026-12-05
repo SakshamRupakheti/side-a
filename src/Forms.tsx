@@ -257,6 +257,10 @@ export function ProfileForm({
                 "DELETE",
                 { confirmation: confirm },
               );
+              window.dispatchEvent(
+                new CustomEvent("playback-forget", { detail: account.scope }),
+              );
+              localStorage.removeItem("suni-playback-" + account.scope);
               await import("./history-job")
                 .then((m) => m.localState(account.scope, "clear"))
                 .catch(() => undefined);

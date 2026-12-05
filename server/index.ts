@@ -1,3 +1,6 @@
+import { saveProgress } from "./playback-progress";
+import { resolvePlayback } from "./playback";
+import { validProgress, webUrl, type Progress } from "../shared/playback";
 import { social, viewer, socialDocument } from "./social";
 import { importBatch, importScope, savedIdentities } from "./history";
 import { regionalChart } from "./charts";
@@ -140,6 +143,7 @@ app.get("/api/session", async (c) => {
   ]);
   return c.json({
     methods: enabled,
+    playbackScope: await importScope(data.user.id),
     linkedProviders: providers.results.map((row) => row.provider_id),
     user: { name: data.user.name, email: data.user.email },
     profile,
@@ -190,6 +194,61 @@ const requireSession = createMiddleware<AppEnv>(async (c, next) => {
 });
 app.use("/api/me/*", requireSession);
 app.use("/api/search", requireSession);
+app.post("/api/playback", async (c) => {
+  if (c.env.DISABLE_LOOKUPS === "true")
+    return c.json({ error: "Publisher lookups are paused." }, 503);
+  if (
+    retryAfter("playback:" + (c.req.header("CF-Connecting-IP") ?? "local"), 30)
+  )
+    return c.json({ error: "Try again in a minute." }, 429);
+  const q = z
+    .object({
+      url: z
+        .string()
+        .max(2048)
+        .refine((v) => !!webUrl(v)),
+      catalog: z
+        .string()
+        .regex(/^\d{1,16}$/)
+        .optional(),
+    })
+    .strict()
+    .parse(await c.req.json());
+  return c.json(await resolvePlayback(q.url, q.catalog));
+});
+app.get("/api/me/playback", async (c) => {
+  const owner = c.get("owner");
+  const rows = await c.env.DB.prepare(
+    "SELECT payload FROM playback_progress WHERE owner=? ORDER BY updated DESC LIMIT 32",
+  )
+    .bind(owner)
+    .all<{ payload: string }>();
+  return c.json({
+    scope: await importScope(owner),
+    items: rows.results.map((r) => JSON.parse(r.payload)),
+  });
+});
+app.put("/api/me/playback", async (c) => {
+  const owner = c.get("owner");
+  const { scope, progress } = await c.req.json<{
+    scope: string;
+    progress: Progress;
+  }>();
+  if (scope !== (await importScope(owner)))
+    return c.json({ error: "Account changed." }, 403);
+  if (
+    !validProgress(progress) ||
+    progress.updated > Date.now() + 30000 ||
+    JSON.stringify(progress).length > 14000
+  )
+    return c.json({ error: "Invalid playback progress." }, 400);
+  if (!(await saveProgress(c.env.DB, owner, progress)))
+    return c.json(
+      { error: "Playback changed on another device. Try again." },
+      409,
+    );
+  return c.json({ saved: true });
+});
 app.get("/api/search", async (c) => {
   const term = z.string().trim().min(2).max(100).parse(c.req.query("q"));
   return c.json(await searchShows(term, c.env));
@@ -377,6 +436,12 @@ app.get("/api/me/export", async (c) => {
         (k, i) => [k, socialData[i].results],
       ),
     ),
+    playback: (
+      await db
+        .prepare("SELECT payload FROM playback_progress WHERE owner=?")
+        .bind(owner)
+        .all<{ payload: string }>()
+    ).results.map((r) => JSON.parse(r.payload)),
     exported_at: new Date().toISOString(),
     user: { name: c.get("name"), email: c.get("email") },
     accounts: accounts.results,

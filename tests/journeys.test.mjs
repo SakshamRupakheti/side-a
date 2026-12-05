@@ -76,6 +76,52 @@ test(
       b = await signup("noel");
     assert.ok(a);
     assert.ok(b);
+    await request("/me/playback", "GET", undefined, "", 401);
+    const { scope } = (await request("/me/playback", "GET", undefined, a)).data;
+    const progress = {
+      item: {
+        url: "https://example.org/episode",
+        title: "Private playback",
+        creator: "Fixture",
+        artwork: "",
+      },
+      duration: 120,
+      position: 10,
+      spans: [[0, 10]],
+      complete: false,
+      updated: Date.now(),
+    };
+    await request("/me/playback", "PUT", { scope, progress }, b, 403);
+    await request(
+      "/me/playback",
+      "PUT",
+      { scope, progress: { ...progress, position: -1 } },
+      a,
+      400,
+    );
+    await request("/me/playback", "PUT", { scope, progress }, a);
+    await request(
+      "/me/playback",
+      "PUT",
+      {
+        scope,
+        progress: { ...progress, position: 1, updated: progress.updated - 1 },
+      },
+      a,
+    );
+    assert.equal(
+      (await request("/me/playback", "GET", undefined, a)).data.items[0]
+        .position,
+      10,
+    );
+    assert.deepEqual(
+      (await request("/me/playback", "GET", undefined, b)).data.items,
+      [],
+    );
+    assert.equal(
+      (await request("/me/export", "GET", undefined, a)).data.playback.length,
+      1,
+    );
     const profile = {
       username: "mira",
       display_name: "Mira",

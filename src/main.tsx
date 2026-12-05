@@ -1,3 +1,6 @@
+import { ContinueListening, PlaybackProvider } from "./Playback";
+import { clockTime } from "../shared/experience";
+import type { Listen } from "../shared/playback";
 import React, { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, Brand, Header, message, type Session } from "./ui";
@@ -39,6 +42,7 @@ type Dialog = "record" | "opening" | "auth" | "profile" | "entry" | null;
 function App() {
   const [session, setSession] = useState<Session | null>(null),
     [modal, setModal] = useState<Dialog>(null);
+  const [playbackMoment, setPlaybackMoment] = useState(false);
   const [focusNote, setFocusNote] = useState(false);
   const [saved, setSaved] = useState("");
   const [change, setChange] = useState<DeckChange | null>(null);
@@ -87,6 +91,7 @@ function App() {
     [error, setError] = useState("");
   const [diary, setDiary] = useState<Collection | null>(null),
     [pub, setPub] = useState<PublicPage | null>(null);
+  const [route, setRoute] = useState(location.pathname + location.search);
   const path = location.pathname.replace(/\/$/, "") || "/",
     isPublic = path.startsWith("/u/"),
     trending = path === "/trending",
@@ -101,7 +106,15 @@ function App() {
     const version = ++refreshVersion.current;
     setError("");
     if (isPublic) {
-      setPub(await api("/u/" + encodeURIComponent(path.slice(3))));
+      const [page, auth] = await Promise.all([
+        api<PublicPage>("/u/" + encodeURIComponent(path.slice(3))),
+        api<Session>("/session"),
+      ]);
+      if (version === refreshVersion.current) {
+        setPub(page);
+        setSession(auth);
+        authOwner.current = auth.user?.email ?? null;
+      }
       return;
     }
     const s = await api<Session>("/session");
@@ -252,7 +265,7 @@ function App() {
       history.replaceState(null, "", "/");
       setModal(session.user ? "profile" : "auth");
     }
-  }, [session]);
+  }, [session, route]);
   async function done() {
     const s = await refresh();
     if (!s?.user) {
@@ -310,17 +323,64 @@ function App() {
         /* Allow offline use of the open view. */
       }
     };
-    const navigate = () => location.reload();
+    const navigate = () => {
+      detailVersion.current++;
+      setPub(null);
+      setModal(null);
+      setSaved("");
+      setRoute(location.pathname + location.search);
+    };
+    function follow(event: MouseEvent) {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.metaKey ||
+        event.altKey
+      )
+        return;
+      const link =
+        event.target instanceof Element
+          ? event.target.closest<HTMLAnchorElement>("a[href]")
+          : null;
+      if (
+        !link ||
+        link.target ||
+        link.hasAttribute("download") ||
+        link.closest("dialog.composer") ||
+        link.origin !== location.origin ||
+        (link.hash && link.pathname === location.pathname) ||
+        !/^\/(?:$|discover$|feed$|people$|trending$|import$|swipe-lab$|[up]\/[^/]+$|write\/[^/]+$)/.test(
+          link.pathname,
+        )
+      )
+        return;
+      event.preventDefault();
+      history.pushState(null, "", link.href);
+      dispatchEvent(new PopStateEvent("popstate"));
+      if (link.hash === "#archive")
+        requestAnimationFrame(() =>
+          document.getElementById("archive")?.scrollIntoView(),
+        );
+      else window.scrollTo(0, 0);
+      document
+        .querySelector<HTMLElement>("main")
+        ?.focus({ preventScroll: true });
+    }
+    document.addEventListener("click", follow);
     window.addEventListener("popstate", navigate);
     window.addEventListener("storage", changed);
     document.addEventListener("visibilitychange", check);
     return () => {
+      document.removeEventListener("click", follow);
       window.removeEventListener("popstate", navigate);
       window.removeEventListener("storage", changed);
       document.removeEventListener("visibilitychange", check);
     };
   }, [isPublic]);
   function close() {
+    setPlaybackMoment(false);
     detailVersion.current++;
     sessionStorage.removeItem("pofolio-compose-handoff");
     sessionStorage.removeItem("pofolio-pending");
@@ -373,6 +433,57 @@ function App() {
       setPaging(false);
     }
   }
+  async function savePlayback(item: Listen, stamp?: number, complete = false) {
+    const version = ++detailVersion.current;
+    try {
+      const existing = session?.user
+        ? item.entryId
+          ? await api<Entry>("/me/entries/" + encodeURIComponent(item.entryId))
+          : (
+              await api<Collection>(
+                "/me/diary?featured=" + encodeURIComponent(item.url),
+              )
+            ).featured[0]
+        : undefined;
+      if (version !== detailVersion.current) return;
+      const base: Draft = existing ?? {
+        ...blank,
+        url: item.url,
+        title: item.title,
+        creator: item.creator,
+        artwork: item.artwork.startsWith("https://") ? item.artwork : "",
+      };
+      if (stamp !== undefined && base.experience.moments.length >= 24)
+        throw Error("This record already has 24 moments.");
+      const next = {
+        ...base,
+        status: complete ? ("finished" as const) : base.status,
+        experience: {
+          ...base.experience,
+          moments:
+            stamp === undefined
+              ? base.experience.moments
+              : [
+                  ...base.experience.moments,
+                  {
+                    timestamp: clockTime(stamp),
+                    title: "",
+                    description: "",
+                    shared: false,
+                  },
+                ],
+        },
+      };
+      setSelected(existing ? { ...existing, ...next } : undefined);
+      setDraft(next);
+      setPlaybackMoment(stamp !== undefined);
+      setFocusNote(false);
+      setModal("entry");
+    } catch (e) {
+      if (version === detailVersion.current) setError(message(e));
+    }
+  }
+  const scope = session?.playbackScope || (session ? "guest" : "loading");
   const unknown = !(
     isPublic ||
     trending ||
@@ -383,7 +494,7 @@ function App() {
     path === "/"
   );
   return (
-    <>
+    <PlaybackProvider key={scope} scope={scope} save={savePlayback}>
       <a href="#content" className="skip">
         Skip to content
       </a>
@@ -402,7 +513,7 @@ function App() {
         open={access}
         add={compose}
       />
-      <main className="frame" id="content">
+      <main className="frame" id="content" tabIndex={-1}>
         {error && (
           <div className="error" role="alert">
             {error}{" "}
@@ -433,6 +544,7 @@ function App() {
             <ListeningDeck save={saveFeatured} />
           ))
         )}
+        {path === "/" && <ContinueListening />}
         {saved && (
           <p className="save-feedback" role="status">
             {saved}
@@ -451,7 +563,7 @@ function App() {
           <React.Suspense
             fallback={<p role="status">Opening social discovery…</p>}
           >
-            <Social session={session} signin={access} />
+            <Social key={route} session={session} signin={access} />
           </React.Suspense>
         ) : importing ? (
           !session ? (
@@ -563,6 +675,7 @@ function App() {
         <EntryComposer
           signedIn={!!session?.profile}
           authenticate={authenticate}
+          focusMoment={playbackMoment}
           focusNote={focusNote}
           initial={draft}
           entry={selected}
@@ -584,7 +697,7 @@ function App() {
           }}
         />
       )}
-    </>
+    </PlaybackProvider>
   );
 }
 createRoot(document.getElementById("root")!).render(
