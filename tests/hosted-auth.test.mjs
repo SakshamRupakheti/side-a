@@ -66,6 +66,16 @@ test("HTTPS configuration uses secure OAuth cookies, a fixed callback and no pas
     });
   const session = await worker.fetch(origin + "/api/session");
   assert.match(session.headers.get("Cache-Control"), /no-store/);
+  assert.match(session.headers.get("Permissions-Policy"), /microphone=\(\)/);
+  assert.match(session.headers.get("Strict-Transport-Security"), /max-age=/);
+  assert.equal(session.headers.get("Referrer-Policy"), "no-referrer");
+  const unsupported = await worker.fetch(origin + "/api/auth/sign-out", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "text/plain" },
+    body: "{}",
+  });
+  assert.equal(unsupported.status, 415);
+  assert.match(unsupported.headers.get("Cache-Control"), /no-store/);
   assert.equal((await session.json()).methods.local, false);
   const denied = await post("sign-up/email", {});
   assert.equal(denied.status, 404, (await denied.text()).slice(0, 500));
@@ -86,6 +96,7 @@ test("HTTPS configuration uses secure OAuth cookies, a fixed callback and no pas
   const start = await post("sign-in/social", begin);
   assert.equal(start.status, 200);
   const cookie = start.headers.getSetCookie().join(" ");
+  assert.doesNotMatch(cookie, /;\s*Domain=/i);
   for (const flag of [/HttpOnly/i, /SameSite=Lax/i, /; Secure/i])
     assert.match(cookie, flag);
   const cookies = (res) =>
@@ -94,7 +105,10 @@ test("HTTPS configuration uses secure OAuth cookies, a fixed callback and no pas
       .map((v) => v.split(";")[0])
       .join("; ");
   async function complete(start) {
+    assert.equal(start.status, 200);
     const approval = new URL((await start.json()).url);
+    assert.ok(approval.searchParams.get("state"));
+    assert.equal(approval.searchParams.get("code_challenge_method"), "S256");
     assert.equal(
       approval.searchParams.get("redirect_uri"),
       origin + "/api/auth/callback/google",
@@ -153,6 +167,36 @@ test("HTTPS configuration uses secure OAuth cookies, a fixed callback and no pas
     shared: false,
   };
   assert.equal((await call("/me/entries", first, "POST", draft)).status, 201);
+  const other = await complete(await post("sign-in/social", begin));
+  assert.equal(
+    (await call("/auth/revoke-other-sessions", first, "POST", {})).status,
+    200,
+  );
+  assert.equal((await call("/me/diary", other)).status, 401);
+  assert.equal((await call("/me/diary", first)).status, 200);
+  const db = (await worker.getEnv()).DB;
+  const account = await db
+    .prepare("SELECT access_token,id_token FROM account LIMIT 1")
+    .first();
+  assert.ok(account.access_token && account.access_token !== "fixture-access");
+  assert.equal(account.id_token, null);
+  await db
+    .prepare("UPDATE session SET created_at=?")
+    .bind(Date.now() - 660_000)
+    .run();
+  assert.equal(
+    (await call("/auth/link-social", first, "POST", begin)).status,
+    403,
+  );
+  assert.equal(
+    (await call("/auth/revoke-other-sessions", first, "POST", {})).status,
+    403,
+  );
+  await db
+    .prepare("UPDATE session SET expires_at=?")
+    .bind(Date.now() - 1000)
+    .run();
+  assert.equal((await call("/me/diary", first)).status, 401);
   assert.equal((await call("/auth/sign-out", first, "POST", {})).status, 200);
   assert.equal((await call("/me/diary", first)).status, 401);
   const again = await complete(await post("sign-in/social", begin));

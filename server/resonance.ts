@@ -55,15 +55,27 @@ async function change(
   owner: string,
   edit?: (s: Taste) => boolean,
   create = false,
+  expected?: number,
 ) {
+  let observed = expected;
   for (let i = 0; i < 4; i++) {
-    const row = await db
+    const snapshot = await db
       .prepare(
-        "SELECT payload,revision,dirty FROM resonance_profile WHERE owner=?",
+        "SELECT u.resonance_generation AS generation,p.payload,p.revision,p.dirty FROM user u LEFT JOIN resonance_profile p ON p.owner=u.id WHERE u.id=?",
       )
       .bind(owner)
-      .first<Row>();
-    if (!row && !create) return freshTaste();
+      .first<Row & { generation: number }>();
+    if (!snapshot) throw new HTTPException(401, { message: "Sign in again." });
+    observed ??= snapshot.generation;
+    if (observed !== snapshot.generation) {
+      if (expected !== undefined)
+        throw new HTTPException(409, {
+          message: "Preferences changed. Reload Discover before saving.",
+        });
+      return { taste: freshTaste(), generation: snapshot.generation };
+    }
+    const row = snapshot.payload ? snapshot : null;
+    if (!row && !create) return { taste: freshTaste(), generation: observed };
     const state: Taste = row ? JSON.parse(row.payload) : freshTaste();
     const changed = edit?.(state) || false;
     if (row?.dirty || (!row && create)) await reconcile(db, owner, state);
@@ -82,20 +94,21 @@ async function change(
           applySignal(state, item, "playback", value, p.updated, value === 4);
       }
     }
-    if (!changed && !row?.dirty) return state;
+    if (!changed && !row?.dirty) return { taste: state, generation: observed };
     const payload = JSON.stringify(state);
     const q = row
       ? db
           .prepare(
-            "UPDATE resonance_profile SET payload=?,dirty=0,revision=revision+1 WHERE owner=? AND revision=?",
+            "UPDATE resonance_profile SET payload=?,dirty=0,revision=revision+1 WHERE owner=? AND revision=? AND EXISTS(SELECT 1 FROM user WHERE id=resonance_profile.owner AND resonance_generation=?)",
           )
-          .bind(payload, owner, row.revision)
+          .bind(payload, owner, row.revision, observed)
       : db
           .prepare(
-            "INSERT OR IGNORE INTO resonance_profile(owner,payload) VALUES(?,?)",
+            "INSERT OR IGNORE INTO resonance_profile(owner,payload) SELECT id,? FROM user WHERE id=? AND resonance_generation=?",
           )
-          .bind(owner, payload);
-    if ((await q.run()).meta.changes) return state;
+          .bind(payload, owner, observed);
+    if ((await q.run()).meta.changes)
+      return { taste: state, generation: observed };
   }
   throw new HTTPException(409, {
     message: "Preferences changed. Please try again.",
@@ -111,7 +124,7 @@ export async function recordListen(
   const level = eligibleProgress(item, p);
   if (!item || !level || (old && eligibleProgress(item, old) >= level))
     return false;
-  const taste = await change(db, owner, (state) =>
+  const { taste } = await change(db, owner, (state) =>
     applySignal(state, item, "playback", level, p.updated, level === 4),
   );
   return taste.enabled;
@@ -161,19 +174,23 @@ resonance.get("/", async (c) => {
   if (c.env.DISABLE_RESONANCE === "true") return c.json({ available: false });
   return c.json({
     available: true,
-    taste: await change(c.env.DB, c.get("owner")),
+    ...(await change(c.env.DB, c.get("owner"))),
   });
 });
 resonance.put("/", async (c) => {
   if (c.env.DISABLE_RESONANCE === "true")
     throw new HTTPException(503, { message: "Personalization is paused." });
-  const { scope, update } = z
-    .object({ scope: z.string(), update: action })
+  const { scope, update, generation } = z
+    .object({
+      scope: z.string(),
+      update: action,
+      generation: z.number().int().nonnegative().default(0),
+    })
     .strict()
     .parse(await c.req.json());
   if (scope !== (await importScope(c.get("owner"))))
     throw new HTTPException(403, { message: "Account changed." });
-  const taste = await change(
+  const result = await change(
     c.env.DB,
     c.get("owner"),
     (s) => {
@@ -205,20 +222,43 @@ resonance.put("/", async (c) => {
       return touched;
     },
     update.action === "enable",
+    generation,
   );
-  if (!taste.enabled)
+  if (!result.taste.enabled)
     throw new HTTPException(409, { message: "Enable personalization first." });
-  return c.json({ available: true, taste });
+  return c.json({ available: true, ...result });
 });
 resonance.delete("/", async (c) => {
   const owner = c.get("owner");
-  if ((await c.req.json()).scope !== (await importScope(owner)))
+  const { scope, generation } = z
+    .object({
+      scope: z.string(),
+      generation: z.number().int().nonnegative().default(0),
+    })
+    .strict()
+    .parse(await c.req.json());
+  if (scope !== (await importScope(owner)))
     throw new HTTPException(403, { message: "Account changed." });
-  await c.env.DB.prepare("DELETE FROM resonance_profile WHERE owner=?")
-    .bind(owner)
-    .run();
+  const db = c.env.DB;
+  const [, changed] = await db.batch([
+    db
+      .prepare(
+        "DELETE FROM resonance_profile WHERE owner=? AND EXISTS(SELECT 1 FROM user WHERE id=? AND resonance_generation=?)",
+      )
+      .bind(owner, owner, generation),
+    db
+      .prepare(
+        "UPDATE user SET resonance_generation=resonance_generation+1 WHERE id=? AND resonance_generation=?",
+      )
+      .bind(owner, generation),
+  ]);
+  if (!changed.meta.changes)
+    throw new HTTPException(409, {
+      message: "Preferences changed. Reload Discover before resetting.",
+    });
   return c.json({
     available: c.env.DISABLE_RESONANCE !== "true",
     taste: freshTaste(),
+    generation: generation + 1,
   });
 });

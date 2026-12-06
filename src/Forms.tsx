@@ -132,6 +132,7 @@ export function ProfileForm({
     },
   );
   const [deleting, setDeleting] = useState(false),
+    [revoked, setRevoked] = useState(false),
     [confirm, setConfirm] = useState(""),
     act = useAction();
   const switches = {
@@ -236,6 +237,18 @@ export function ProfileForm({
           Export my data
         </a>
         <button
+          disabled={act.busy}
+          onClick={() =>
+            void act.run(async () => {
+              await api("/auth/revoke-other-sessions", "POST", {});
+              setRevoked(true);
+            })
+          }
+        >
+          Sign out other devices
+        </button>
+        {revoked && <p role="status">Other sessions have been signed out.</p>}
+        <button
           onClick={() =>
             void act.run(async () => {
               await api("/auth/sign-out", "POST", {});
@@ -260,7 +273,11 @@ export function ProfileForm({
               window.dispatchEvent(
                 new CustomEvent("playback-forget", { detail: account.scope }),
               );
-              localStorage.removeItem("suni-playback-" + account.scope);
+              try {
+                localStorage.removeItem("suni-playback-" + account.scope);
+              } catch {
+                /* Storage can be disabled on shared devices. */
+              }
               await import("./history-job")
                 .then((m) => m.localState(account.scope, "clear"))
                 .catch(() => undefined);

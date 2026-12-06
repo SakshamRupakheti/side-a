@@ -65,14 +65,15 @@ test(
     await request("/search?q=music", "GET", undefined, "", 401);
     await request("/me/export", "GET", undefined, "", 401);
     const password = randomBytes(20).toString("hex");
-    const signup = async (name) =>
-      (
-        await request("/auth/sign-up/email", "POST", {
-          name,
-          email: name + "@example.com",
-          password,
-        })
-      ).cookie;
+    const signup = async (name) => {
+      const response = await request("/auth/sign-up/email", "POST", {
+        name,
+        email: name + "@example.com",
+        password,
+      });
+      assert.deepEqual(response.data, { success: true });
+      return response.cookie;
+    };
     const a = await signup("mira"),
       b = await signup("noel");
     assert.ok(a);
@@ -167,10 +168,47 @@ test(
       (await request("/me/resonance", "GET", undefined, b)).data.taste.enabled,
       false,
     );
-    await request("/me/resonance", "DELETE", { scope }, a);
+    const [reset] = await Promise.all([
+      request("/me/resonance", "DELETE", { scope }, a),
+      request(
+        "/me/playback",
+        "PUT",
+        {
+          scope,
+          progress: {
+            ...stamp,
+            updated: Date.now(),
+            complete: true,
+            spans: [[0, 120]],
+            position: 120,
+          },
+        },
+        a,
+      ),
+    ]);
+    assert.equal(reset.data.generation, initial.generation + 1);
+    await request("/me/resonance", "PUT", enable, a, 409);
+    assert.equal(
+      (await request("/me/resonance", "GET", undefined, a)).data.taste.enabled,
+      false,
+    );
     assert.equal(
       (await request("/me/export", "GET", undefined, a)).data.resonance,
       null,
+    );
+    const reenabled = await request(
+      "/me/resonance",
+      "PUT",
+      { ...enable, generation: reset.data.generation },
+      a,
+    );
+    assert.equal(reenabled.data.taste.enabled, true);
+    await request("/me/resonance", "DELETE", { scope }, a, 409);
+    await request(
+      "/me/resonance",
+      "DELETE",
+      { scope, generation: reset.data.generation },
+      a,
     );
     const profile = {
       username: "mira",

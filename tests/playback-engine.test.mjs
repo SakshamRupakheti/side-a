@@ -113,4 +113,16 @@ test("one native transport restores the queue, rejects stale resolutions and cou
   await resumed.play();
   assert.equal(resumed.state, "paused");
   detachAgain();
+  // A sync already in flight must not repopulate a forgotten account's disk state.
+  const scope = "synthetic-owner";
+  const pending = Promise.withResolvers();
+  t.mock.method(globalThis, "fetch", () => pending.promise);
+  const signedIn = new PlaybackEngine(scope);
+  const detachPrivate = signedIn.attach(audio);
+  window.dispatchEvent(new CustomEvent("playback-forget", { detail: scope }));
+  pending.resolve(Response.json({ scope, items: resumed.history }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(signedIn.history, []);
+  assert.equal(values.has("suni-playback-" + scope), false);
+  detachPrivate();
 });

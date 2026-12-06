@@ -43,11 +43,26 @@ function buildAuth(env: Env) {
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     trustedOrigins: [new URL(env.BETTER_AUTH_URL).origin],
-    session: { expiresIn: 7 * 24 * 60 * 60, cookieCache: { enabled: false } },
+    session: {
+      expiresIn: 7 * 24 * 60 * 60,
+      freshAge: 600,
+      cookieCache: { enabled: false },
+    },
     logger: { disabled: true },
     secret: env.BETTER_AUTH_SECRET,
     onAPIError: { errorURL: new URL("/?signin", env.BETTER_AUTH_URL).href },
     database: drizzleAdapter(drizzle(env.DB), { provider: "sqlite", schema }),
+    // The provider identity assertion is consumed during sign-in. No suni. feature needs a stored copy.
+    databaseHooks: {
+      account: {
+        create: {
+          before: async (account) => ({ data: { ...account, idToken: null } }),
+        },
+        update: {
+          before: async (account) => ({ data: { ...account, idToken: null } }),
+        },
+      },
+    },
     emailAndPassword: { enabled: enabled.local, minPasswordLength: 12 },
     socialProviders: {
       ...(enabled.github && {

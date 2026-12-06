@@ -57,6 +57,7 @@ export class PlaybackEngine {
     return "suni-playback-" + this.scope;
   }
   attach(audio: HTMLAudioElement) {
+    let forgotten = false;
     this.audio = audio;
     try {
       const data = JSON.parse(localStorage.getItem(this.key) || "{}");
@@ -72,7 +73,8 @@ export class PlaybackEngine {
     if (this.scope !== "guest" && this.scope !== "loading")
       void api<{ scope: string; items: Progress[] }>("/me/playback")
         .then((data) => {
-          if (this.audio !== audio || data.scope !== this.scope) return;
+          if (forgotten || this.audio !== audio || data.scope !== this.scope)
+            return;
           const remote = data.items.filter(validProgress);
           const recent = this.history[0];
           if (
@@ -92,6 +94,7 @@ export class PlaybackEngine {
         .catch(() => {});
     const forget = (event: Event) => {
       if ((event as CustomEvent).detail === this.scope) {
+        forgotten = true;
         this.dirty = false;
         this.stop();
         this.history = [];

@@ -27,7 +27,7 @@ type Props = {
   save: (d: Draft) => void;
   signIn: () => void;
 };
-type Reply = { available: boolean; taste?: Taste };
+type Reply = { available: boolean; taste?: Taste; generation?: number };
 export default function Resonance({ scope, email, save, signIn }: Props) {
   const [taste, setTaste] = useState(freshTaste),
     [available, setAvailable] = useState(true),
@@ -40,8 +40,11 @@ export default function Resonance({ scope, email, save, signIn }: Props) {
     [favorite, setFavorite] = useState(""),
     [notice, setNotice] = useState("");
   const generation = useRef(0),
+    consentGeneration = useRef(0),
+    formGeneration = useRef(0),
     locked = useRef(false);
   function accept(r: Reply) {
+    consentGeneration.current = r.generation ?? 0;
     setAvailable(r.available);
     setTaste(r.taste || freshTaste());
   }
@@ -77,6 +80,7 @@ export default function Resonance({ scope, email, save, signIn }: Props) {
       signIn();
       return;
     }
+    formGeneration.current = consentGeneration.current;
     setForm(taste.prefs);
     setFavorite(taste.prefs.favorites.join(", "));
     setError("");
@@ -90,13 +94,17 @@ export default function Resonance({ scope, email, save, signIn }: Props) {
     if (locked.current) return false;
     locked.current = true;
     generation.current++;
+    const expected =
+      edit || importing ? formGeneration.current : consentGeneration.current;
     setBusy(true);
     setError("");
     try {
       const r = await api<Reply>(
         "/me/resonance",
         action ? "PUT" : "DELETE",
-        action ? { scope, update: action } : { scope },
+        action
+          ? { scope, update: action, generation: expected }
+          : { scope, generation: expected },
       );
       accept(r);
       return true;
@@ -274,6 +282,7 @@ export default function Resonance({ scope, email, save, signIn }: Props) {
           onClick={() => {
             setReview(null);
             setError("");
+            formGeneration.current = consentGeneration.current;
             setImporting(true);
           }}
         >
