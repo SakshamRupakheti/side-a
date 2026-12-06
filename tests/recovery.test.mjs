@@ -31,6 +31,7 @@ import {
 } from "./social-fixtures.mjs";
 import { freshTaste } from "../shared/resonance.ts";
 import { encryptJournal } from "../scripts/reconciliation.mjs";
+import { advance, recoveryJournal } from "../scripts/privacy-replication.mjs";
 
 test(
   "encrypted independent D1 recovery, corruption, privacy and incident rehearsal",
@@ -261,23 +262,39 @@ test(
         .trafficAllowed,
       false,
     );
-    const deletedOwner = rows[names.indexOf("user")].results.find(
-      (row) => row.name === "bob",
-    ).id;
+    wrangler([
+      "d1",
+      "execute",
+      "side-a",
+      "--config",
+      config,
+      "--local",
+      "--command",
+      "DELETE FROM user WHERE name='bob'; UPDATE user SET resonance_generation=resonance_generation+1 WHERE name='alice'; UPDATE entry SET shared=0 WHERE shared=1",
+    ]);
+    const automatic = JSON.parse(
+      wrangler([
+        "d1",
+        "execute",
+        "side-a",
+        "--config",
+        config,
+        "--local",
+        "--command",
+        "SELECT seq,action,owner,target,active,at FROM privacy_outbox ORDER BY seq",
+        "--json",
+      ]),
+    )[0].results;
     const at = new Date().toISOString();
-    const journal = {
-      version: 1,
-      database: "ef1a1e2b-8007-4ad0-8549-55ca0bf49dd5",
-      from: saved.manifest.createdAt,
-      through: at,
-      operator: "Synthetic",
-      complete: true,
-      events: [
-        { action: "delete-account", owner: deletedOwner, at },
-        { action: "withdraw-consent", owner, at },
-        { action: "unpublish-entry", owner, entry, at },
-      ],
-    };
+    const replica = advance(null, {
+      stream: saved.manifest.privacy.stream,
+      head: automatic.at(-1)?.seq ?? 0,
+      after: 0,
+      events: automatic,
+      sealed: true,
+      at,
+    });
+    const journal = recoveryJournal(replica, saved.manifest);
     const journalKey = randomBytes(32),
       journalKeyPath = join(vault, "journal.key"),
       journalPath = join(vault, "journal.suni");

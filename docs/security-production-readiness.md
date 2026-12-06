@@ -1,5 +1,7 @@
 # Production security readiness — Sentinel V1.2
 
+The [final privacy gate](security-final-privacy-gate.md) supersedes the manual event-ledger procedure below with transactional automatic collection. Operator infrastructure and complete independent recovery coverage remain release requirements.
+
 **Release remains blocked on operator controls.** Local implementation adds guarded production capture, an inactive Windows schedule definition, and an independent encrypted reconciliation journal. No production capture, schedule installation, deployment or production mutation was performed in this phase.
 
 ## Production capture

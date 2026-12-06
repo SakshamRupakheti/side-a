@@ -66,6 +66,7 @@ export function importData(sql) {
   try {
     const ts = triggers(db);
     for (const t of ts) db.exec("DROP TRIGGER " + quote(t.name));
+    db.exec("DELETE FROM privacy_stream");
     db.exec("BEGIN; PRAGMA defer_foreign_keys=ON;\n" + sql + "\nCOMMIT;");
     check(db);
     return db;
@@ -85,6 +86,13 @@ export function seal(sql, key, capturedAt = new Date().toISOString()) {
       createdAt: capturedAt,
       tables: describe(db),
       sqlHash: hash(sql),
+      privacy: {
+        stream: db.prepare("SELECT epoch FROM privacy_stream WHERE id=1").get()
+          .epoch,
+        seq: db
+          .prepare("SELECT coalesce(max(seq),0) AS n FROM privacy_outbox")
+          .get().n,
+      },
     };
     const nonce = randomBytes(12),
       cipher = createCipheriv("aes-256-gcm", key, nonce);
@@ -148,6 +156,7 @@ export function restoreSql(payload) {
     return (
       "PRAGMA defer_foreign_keys=ON;\n" +
       ts.map((t) => "DROP TRIGGER " + quote(t.name) + ";").join("\n") +
+      "\nDELETE FROM privacy_stream;\n" +
       "\n" +
       payload.sql +
       "\n" +

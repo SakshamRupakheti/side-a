@@ -1,4 +1,5 @@
 import { resonance, recordListen } from "./resonance";
+import { privacyJournal } from "./privacy-journal";
 import { saveProgress } from "./playback-progress";
 import { resolvePlayback } from "./playback";
 import { validProgress, webUrl, type Progress } from "../shared/playback";
@@ -51,6 +52,7 @@ app.use("*", async (c, next) => {
       "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     );
 });
+app.get("/api/ops/privacy-journal", privacyJournal);
 app.use("*", async (c, next) => {
   if (c.env.RECOVERY_LOCKED === "true")
     return c.json({ error: "Recovery verification is in progress." }, 503);

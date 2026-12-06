@@ -38,7 +38,7 @@ const event = z.discriminatedUnion("action", [
     .strict(),
   z
     .object({
-      action: z.literal("unpublish-entry"),
+      action: z.enum(["unpublish-entry", "delete-entry"]),
       owner: id,
       entry: id,
       at: z.iso.datetime(),
@@ -150,12 +150,12 @@ export function reconciliationSql(journal) {
             );
           case "unpublish-profile":
             return (
-              "UPDATE profile SET published=0,leaderboard_opt_in=0 WHERE user_id=" +
+              "UPDATE profile SET published=0,leaderboard_opt_in=0,bio='',display_name='' WHERE user_id=" +
               owner
             );
           case "unpublish-post":
             return (
-              "UPDATE social_post SET published=0 WHERE owner=" +
+              "DELETE FROM social_post WHERE owner=" +
               owner +
               " AND id=" +
               q(e.post)
@@ -166,6 +166,10 @@ export function reconciliationSql(journal) {
               owner +
               " AND id=" +
               q(e.entry)
+            );
+          case "delete-entry":
+            return (
+              "DELETE FROM entry WHERE owner=" + owner + " AND id=" + q(e.entry)
             );
           case "block":
             return e.active

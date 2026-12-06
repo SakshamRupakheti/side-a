@@ -31,6 +31,10 @@ const journal = decryptJournal(
   args.cutoff,
 );
 const file = join(target, "reconcile.sql");
+if (journal.operator !== "automated-independent-collector")
+  throw Error(
+    "Use an automatically collected independent journal; manual completeness assertions are insufficient",
+  );
 try {
   writePrivate(file, reconciliationSql(journal) + "\n" + scrub);
   wrangler([
