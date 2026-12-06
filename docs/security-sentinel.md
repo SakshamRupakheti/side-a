@@ -1,5 +1,7 @@
 # Sentinel security and privacy review
 
+The subsequent recovery and paused-privacy remediation results are recorded in [Sentinel V1.1 verification](security-sentinel-v1.1-verification.md).
+
 **Release decision.** Candidate for owner review after local verification. Production rollout requires a verified backup, migration 0013 and hosted acceptance on disposable accounts. No production account, credential or database was inspected. Findings below use application impact; npm severities describe the upstream packages.
 
 ## Findings and evidence

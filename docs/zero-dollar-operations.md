@@ -27,30 +27,4 @@ The local site uses http://127.0.0.1:8787. Local password auth requires HTTP loo
 
 ## Encrypted snapshots and recovery
 
-D1 Free Time Travel retains seven days. A Worker rollback changes code only. Keep a separate encrypted snapshot before schema changes. Store the decryption key in an owner-controlled password manager or offline key store. Use a private encrypted volume for all plaintext, including local restore state. Never store backups in the checkout, a shared folder or GitHub. Restrict access because SQL includes private entries, session material and OAuth records. Use a seven-day rotation for manual snapshots unless the operator publishes a different retention policy. Before reopening a restored database, reconcile account deletions and revoke sessions affected by the recovery. [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) · [Export](https://developers.cloudflare.com/d1/best-practices/import-export-data/)
-
-The following pre-migration commands require approval for the named remote DB. In PowerShell, set $vault to an existing private, encrypted directory and $recipient to the verified fingerprint of the owner's GPG encryption key. GPG is an operator-side tool, not a project dependency. Use a fresh directory per snapshot. The bookmark itself belongs in the private recovery record.
-
-~~~powershell
-npx.cmd --no-install wrangler d1 time-travel info DB --env production
-npx.cmd --no-install wrangler d1 export DB --env production --remote --output "$vault/before.sql"
-if ($LASTEXITCODE) { throw 'Snapshot export failed' }
-gpg --output "$vault/before.sql.gpg" --encrypt --recipient $recipient "$vault/before.sql"
-if ($LASTEXITCODE) { throw 'Encryption failed' }
-gpg --output "$vault/check.sql" --decrypt "$vault/before.sql.gpg"
-if ($LASTEXITCODE) { throw 'Decryption failed' }
-if ((Get-FileHash "$vault/before.sql").Hash -ne (Get-FileHash "$vault/check.sql").Hash) { throw 'Snapshot mismatch' }
-~~~
-
-Restore to a fresh local D1 state directory on that encrypted volume. The target must be empty. The export contains schema, migrations, indexes, triggers and content. Do not preapply migrations to an empty restore target. Use a separate fresh path for every rehearsal. Check account, source and entry counts against pre-export counts, plus any moment and summary totals present in that schema.
-
-~~~powershell
-npx.cmd --no-install wrangler d1 execute side-a --local --persist-to "$vault/restore-state" --file "$vault/check.sql"
-npx.cmd --no-install wrangler d1 execute side-a --local --persist-to "$vault/restore-state" --command "PRAGMA foreign_key_check"
-npx.cmd --no-install wrangler d1 execute side-a --local --persist-to "$vault/restore-state" --command "SELECT (SELECT count(*) FROM user) users,(SELECT count(*) FROM entry) entries,(SELECT count(*) FROM source) sources"
-npx.cmd --no-install wrangler d1 migrations apply side-a --local --persist-to "$vault/restore-state"
-npx.cmd --no-install wrangler d1 execute side-a --local --persist-to "$vault/restore-state" --command "SELECT (SELECT count(*) FROM favorite_moment) moments,(SELECT count(*) FROM entry_moment_input) expected,(SELECT count(*) FROM pragma_foreign_key_check) fk_errors"
-~~~
-
-Verify representative owner/public entries and compare counts before and after the rehearsal. For a pre-0004 snapshot, the moment-count check applies after migration. Remove the temporary plaintext files and restored state under the owner's retention policy after recording verification. An unverified encrypted file is insufficient. During a production incident, stop writes, capture a new snapshot and assess writes and deletions after the target bookmark. Obtain separate owner approval for any live Time Travel restore. Prefer rolling forward with a corrected additive migration.
-
+Use the verified table-filtered encrypted recovery procedure in [security-recovery.md](security-recovery.md). The former full-database export fails with the social FTS5 tables. The local tools preserve all ordinary application tables in one export and rebuild search after restoration. Any production maintenance requires owner approval and reconciliation of changes newer than the snapshot.

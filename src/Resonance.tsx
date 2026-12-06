@@ -134,7 +134,31 @@ export default function Resonance({ scope, email, save, signIn }: Props) {
         : [...p[key], value],
     }));
   }
-  if (!available) return null;
+  if (!available)
+    return scope ? (
+      <section className="resonance" aria-label="Personalization privacy">
+        <h2>Personalization is paused.</h2>
+        <p>
+          You can still export your data or delete your saved interests and
+          listening preferences.
+        </p>
+        <a href="/api/me/export" download>
+          Export my data
+        </a>
+        <button
+          className="button"
+          disabled={busy}
+          onClick={async () => {
+            if (await update(null))
+              setNotice("Your taste profile was deleted.");
+          }}
+        >
+          Turn off and reset
+        </button>
+        {notice && <p role="status">{notice}</p>}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    ) : null;
   return (
     <section
       className="resonance"

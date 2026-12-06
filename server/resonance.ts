@@ -171,7 +171,17 @@ const action = z.discriminatedUnion("action", [
 ]);
 export const resonance = new Hono<AppEnv>();
 resonance.get("/", async (c) => {
-  if (c.env.DISABLE_RESONANCE === "true") return c.json({ available: false });
+  if (c.env.DISABLE_RESONANCE === "true") {
+    const row = await c.env.DB.prepare(
+      "SELECT resonance_generation FROM user WHERE id=?",
+    )
+      .bind(c.get("owner"))
+      .first<{ resonance_generation: number }>();
+    return c.json({
+      available: false,
+      generation: row?.resonance_generation ?? 0,
+    });
+  }
   return c.json({
     available: true,
     ...(await change(c.env.DB, c.get("owner"))),
