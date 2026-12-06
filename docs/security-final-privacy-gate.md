@@ -1,5 +1,15 @@
 # Final privacy and recovery gate
 
+## Authorized release preparation — December 6, 2026
+
+The owner authorized pushing and deployment. The Sentinel branch was pushed and combined release PR #8 opened. Read-only production checks confirmed Worker `suni`, database `side-a` (`ef1a1e2b-8007-4ad0-8549-55ca0bf49dd5`), and pending additive migrations 0013 and 0014. The existing Worker version is `503ffbcb-aabd-4e25-a8f8-1be5a73a8274`. No production migration, capture, secret change, schedule activation or deployment has occurred during this release preparation.
+
+Pre-migration backup compatibility now supports an explicitly selected, authenticated migration prefix. The synthetic schema-0012 capture, encrypted verification, isolated restore, token scrubbing and migration to the candidate schema passed. Older snapshots have no journal anchor and remain ineligible for automatic traffic approval. See [recovery procedure](security-recovery.md).
+
+The final release rerun passed 55 tests with zero failures or skips in 163.1 seconds. Typecheck, lint, production build and Wrangler dry-run passed. The new drill needed a longer timeout under concurrent load; an interrupted earlier run also left generated nested Wrangler bundles, which are now correctly excluded from lint. No application source checks were suppressed. GitHub CI passed for the preceding four Sentinel commits.
+
+The deployment gate is pending verification of an owner-controlled encrypted storage location and the resulting production capture/restore rehearsal. Windows denied the programmatic BitLocker query. A later read-only inspection of Windows Settings confirmed Device encryption is On, with "Encryption is in progress" still displayed. Wait for completion before production capture. Existing key custody, journal collection and hosted acceptance requirements below remain applicable. Keep the current production release until these prerequisites are satisfied.
+
 **Status — local implementation complete; production recovery remains conditional on independent coverage.** The owner confirmed that only their laptop is available. No always-on independent machine or approved external storage service exists in the supplied environment. Laptop collection cannot guarantee zero loss of unreplicated privacy events. No production operation or scheduled task activation was performed.
 
 ## Collection and acknowledgements

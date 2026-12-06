@@ -4,6 +4,19 @@ For guarded production capture and mandatory reconciliation after local restore,
 
 The procedure below was exercised with synthetic local D1 data. Use the exact code and migrations that created the snapshot. The manifest schema hash rejects mismatched migration files. Capture accepts a dedicated local source or explicitly authorized production configuration. Restore creates local targets only. Production capture and maintenance require the operator checks in the V1.2 readiness report.
 
+## Pre-migration release captures
+
+Production can have an older schema than the release checkout. Before capture, inspect its applied migration ledger and schema. Set `SUNI_BACKUP_THROUGH` to the exact last applied migration filename (supported: `0012_resonance.sql` onward). Leave it unset for the current schema. Unknown boundaries are rejected. Use the same setting for capture, verification, and disposable restoration. The expiring capture authorization must contain the schema hash for that selected prefix, not the candidate's newer schema hash.
+
+~~~powershell
+$env:SUNI_BACKUP_THROUGH = '0012_resonance.sql'
+# Run the approved capture, verification and local restoration commands below.
+# Clear this setting before normal current-schema operations:
+Remove-Item Env:SUNI_BACKUP_THROUGH
+~~~
+
+The restore copies only the authenticated migration prefix into its isolated target. An older snapshot has no privacy-stream anchor; this is recorded as null, never fabricated. Automatic privacy reconciliation refuses that snapshot. Integrity verification does not authorize serving it. Apply pending additive migrations to the disposable copy for release preflight and inspect row counts, foreign keys and token/session scrubbing. Keep its recovery lock in place. Establish a new, current-schema baseline after the authorized production upgrade; older snapshots cannot claim complete privacy recovery coverage.
+
 ## Prepare private storage
 
 Use an owner-controlled encrypted volume outside the checkout, cloud sync and CI artifacts. Restrict the directory to the operator. backup-d1 creates its temporary directory with owner-only permissions (Windows ACL or Unix mode 0700), then removes the plaintext export on success or failure. An interrupted process may leave a private temporary directory. Inspect and remove it before releasing the encrypted volume. Disk encryption is required because deleting a file cannot guarantee physical erasure on SSDs.

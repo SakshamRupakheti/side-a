@@ -13,6 +13,7 @@ import {
   tables,
   quote,
   hash,
+  migrationFiles,
 } from "./backup-format.mjs";
 const args = argumentsFor(["--backup", "--key", "--target"]);
 const payload = openBackup(
@@ -25,6 +26,13 @@ if (existsSync(target))
     "Restore requires a new empty local target; discard an interrupted target and choose a new path",
   );
 privateDirectory(target);
+const migrations = join(target, "migrations");
+privateDirectory(migrations);
+for (const name of migrationFiles)
+  writePrivate(
+    join(migrations, name),
+    readFileSync(new URL("../migrations/" + name, import.meta.url)),
+  );
 const config = join(target, "wrangler.json"),
   sql = join(target, "restore.sql");
 writePrivate(
@@ -38,7 +46,7 @@ writePrivate(
         binding: "DB",
         database_name: "side-a",
         database_id: "00000000-0000-4000-8000-000000000001",
-        migrations_dir: resolve("migrations"),
+        migrations_dir: migrations,
       },
     ],
   }),

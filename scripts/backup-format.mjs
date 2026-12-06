@@ -10,9 +10,19 @@ import { resolve, dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
 export const quote = (s) => '"' + s.replaceAll('"', '""') + '"';
 const directory = new URL("../migrations/", import.meta.url);
-const files = readdirSync(directory)
+const available = readdirSync(directory)
   .filter((n) => n.endsWith(".sql"))
   .sort();
+// Explicitly bind pre-migration captures and restores to a reviewed schema.
+// Never infer a newer schema or invent a privacy-stream anchor for old data.
+const through = process.env.SUNI_BACKUP_THROUGH || available.at(-1);
+const boundary = available.indexOf(through);
+if (boundary < available.indexOf("0012_resonance.sql") || boundary < 0)
+  throw Error("Unsupported backup migration boundary");
+export const migrationFiles = available.slice(0, boundary + 1);
+const files = migrationFiles;
+const hasJournal = files.includes("0014_privacy_outbox.sql");
+const hasGeneration = files.includes("0013_resonance_consent.sql");
 export const schema = files
   .map((n) => readFileSync(new URL(n, directory), "utf8"))
   .join("\n");
@@ -66,7 +76,7 @@ export function importData(sql) {
   try {
     const ts = triggers(db);
     for (const t of ts) db.exec("DROP TRIGGER " + quote(t.name));
-    db.exec("DELETE FROM privacy_stream");
+    if (hasJournal) db.exec("DELETE FROM privacy_stream");
     db.exec("BEGIN; PRAGMA defer_foreign_keys=ON;\n" + sql + "\nCOMMIT;");
     check(db);
     return db;
@@ -86,13 +96,16 @@ export function seal(sql, key, capturedAt = new Date().toISOString()) {
       createdAt: capturedAt,
       tables: describe(db),
       sqlHash: hash(sql),
-      privacy: {
-        stream: db.prepare("SELECT epoch FROM privacy_stream WHERE id=1").get()
-          .epoch,
-        seq: db
-          .prepare("SELECT coalesce(max(seq),0) AS n FROM privacy_outbox")
-          .get().n,
-      },
+      privacy: hasJournal
+        ? {
+            stream: db
+              .prepare("SELECT epoch FROM privacy_stream WHERE id=1")
+              .get().epoch,
+            seq: db
+              .prepare("SELECT coalesce(max(seq),0) AS n FROM privacy_outbox")
+              .get().n,
+          }
+        : null,
     };
     const nonce = randomBytes(12),
       cipher = createCipheriv("aes-256-gcm", key, nonce);
@@ -131,6 +144,7 @@ export function openBackup(encrypted, key) {
   if (
     payload.manifest.version !== 1 ||
     payload.manifest.schemaHash !== schemaHash ||
+    JSON.stringify(payload.manifest.migrations) !== JSON.stringify(files) ||
     payload.manifest.sqlHash !== hash(payload.sql)
   )
     throw Error("Backup schema or integrity mismatch");
@@ -146,7 +160,10 @@ export function openBackup(encrypted, key) {
   return payload;
 }
 export const scrub =
-  "DELETE FROM session; DELETE FROM verification; DELETE FROM rate_limit; UPDATE account SET access_token=NULL,refresh_token=NULL,id_token=NULL; DELETE FROM resonance_profile; UPDATE user SET resonance_generation=resonance_generation+1;";
+  "DELETE FROM session; DELETE FROM verification; DELETE FROM rate_limit; UPDATE account SET access_token=NULL,refresh_token=NULL,id_token=NULL; DELETE FROM resonance_profile;" +
+  (hasGeneration
+    ? "UPDATE user SET resonance_generation=resonance_generation+1;"
+    : "");
 export const rebuild =
   "DELETE FROM social_search; INSERT INTO social_search(rowid,title,creator,show_name,kind) SELECT l.rowid,v.title,v.creator,v.show_name,v.kind FROM social_listing l JOIN social_public v ON v.id=l.id; DELETE FROM social_names; INSERT INTO social_names(rowid,username,display_name) SELECT rowid,username,display_name FROM profile WHERE published=1 AND social_hidden=0;";
 export function restoreSql(payload) {
@@ -156,7 +173,7 @@ export function restoreSql(payload) {
     return (
       "PRAGMA defer_foreign_keys=ON;\n" +
       ts.map((t) => "DROP TRIGGER " + quote(t.name) + ";").join("\n") +
-      "\nDELETE FROM privacy_stream;\n" +
+      (hasJournal ? "\nDELETE FROM privacy_stream;\n" : "\n") +
       "\n" +
       payload.sql +
       "\n" +
