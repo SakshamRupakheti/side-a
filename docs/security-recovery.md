@@ -1,6 +1,8 @@
 # Encrypted independent recovery
 
-The procedure below was exercised with synthetic local D1 data. Use the exact code and migrations that created the snapshot. The manifest schema hash rejects mismatched migration files. The tools currently accept a dedicated local source configuration and create local restore targets only. Production capture and maintenance need a separately approved adaptation of this verified path.
+For guarded production capture and mandatory reconciliation after local restore, follow [Sentinel V1.2 production readiness](security-production-readiness.md). Restore targets remain local and locked.
+
+The procedure below was exercised with synthetic local D1 data. Use the exact code and migrations that created the snapshot. The manifest schema hash rejects mismatched migration files. Capture accepts a dedicated local source or explicitly authorized production configuration. Restore creates local targets only. Production capture and maintenance require the operator checks in the V1.2 readiness report.
 
 ## Prepare private storage
 

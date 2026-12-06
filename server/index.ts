@@ -51,6 +51,11 @@ app.use("*", async (c, next) => {
       "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     );
 });
+app.use("*", async (c, next) => {
+  if (c.env.RECOVERY_LOCKED === "true")
+    return c.json({ error: "Recovery verification is in progress." }, 503);
+  await next();
+});
 app.use("/api/*", async (c, next) => {
   if (
     !["GET", "HEAD"].includes(c.req.method) &&

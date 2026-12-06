@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "./auth-schema";
 
 export interface Env {
+  RECOVERY_LOCKED?: string;
   DB: D1Database;
   ASSETS: Fetcher;
   SOCIAL_READ_LIMIT?: string;

@@ -31,6 +31,7 @@ writePrivate(
   config,
   JSON.stringify({
     name: "suni-recovery",
+    vars: { RECOVERY_LOCKED: "true" },
     compatibility_date: "2026-05-01",
     d1_databases: [
       {
@@ -107,7 +108,12 @@ try {
       throw Error("Restored table content mismatch");
     writePrivate(
       join(target, "verified.json"),
-      JSON.stringify({ source: payload.manifest.createdAt, tables: summary }),
+      JSON.stringify({
+        source: payload.manifest.createdAt,
+        tables: summary,
+        trafficAllowed: false,
+        requiresReconciliation: true,
+      }),
     );
   } finally {
     expected.close();

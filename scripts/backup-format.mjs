@@ -74,7 +74,7 @@ export function importData(sql) {
     throw error;
   }
 }
-export function seal(sql, key) {
+export function seal(sql, key, capturedAt = new Date().toISOString()) {
   if (key.length !== 32) throw Error("Use a separate 32-byte backup key");
   const db = importData(sql);
   try {
@@ -82,7 +82,7 @@ export function seal(sql, key) {
       version: 1,
       schemaHash,
       migrations: files,
-      createdAt: new Date().toISOString(),
+      createdAt: capturedAt,
       tables: describe(db),
       sqlHash: hash(sql),
     };
@@ -200,11 +200,11 @@ export function wrangler(args) {
     );
   }
 }
-export function argumentsFor(names) {
+export function argumentsFor(names, optional = []) {
   const args = process.argv.slice(2),
     result = {};
   for (let i = 0; i < args.length; i += 2) {
-    if (!names.includes(args[i]) || !args[i + 1])
+    if (![...names, ...optional].includes(args[i]) || !args[i + 1])
       throw Error("Expected " + names.join(", "));
     result[args[i].slice(2)] = args[i + 1];
   }

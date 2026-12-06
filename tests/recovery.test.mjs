@@ -30,6 +30,7 @@ import {
   postcard,
 } from "./social-fixtures.mjs";
 import { freshTaste } from "../shared/resonance.ts";
+import { encryptJournal } from "../scripts/reconciliation.mjs";
 
 test(
   "encrypted independent D1 recovery, corruption, privacy and incident rehearsal",
@@ -255,6 +256,58 @@ test(
       target,
     ]);
     assert(existsSync(join(target, "verified.json")));
+    assert.equal(
+      JSON.parse(readFileSync(join(target, "verified.json"), "utf8"))
+        .trafficAllowed,
+      false,
+    );
+    const deletedOwner = rows[names.indexOf("user")].results.find(
+      (row) => row.name === "bob",
+    ).id;
+    const at = new Date().toISOString();
+    const journal = {
+      version: 1,
+      database: "ef1a1e2b-8007-4ad0-8549-55ca0bf49dd5",
+      from: saved.manifest.createdAt,
+      through: at,
+      operator: "Synthetic",
+      complete: true,
+      events: [
+        { action: "delete-account", owner: deletedOwner, at },
+        { action: "withdraw-consent", owner, at },
+        { action: "unpublish-entry", owner, entry, at },
+      ],
+    };
+    const journalKey = randomBytes(32),
+      journalKeyPath = join(vault, "journal.key"),
+      journalPath = join(vault, "journal.suni");
+    writeFileSync(journalKeyPath, journalKey);
+    writeFileSync(journalPath, encryptJournal(journal, journalKey));
+    run("reconcile-d1.mjs", [
+      "--target",
+      target,
+      "--journal",
+      journalPath,
+      "--key",
+      journalKeyPath,
+      "--cutoff",
+      at,
+    ]);
+    assert(existsSync(join(target, "reconciled.json")));
+    const reconciled = JSON.parse(
+      wrangler([
+        "d1",
+        "execute",
+        "side-a",
+        "--config",
+        join(target, "wrangler.json"),
+        "--local",
+        "--command",
+        "SELECT (SELECT count(*) FROM user WHERE name='bob') deleted,(SELECT count(*) FROM resonance_profile) taste,(SELECT count(*) FROM social_public) published",
+        "--json",
+      ]),
+    )[0].results[0];
+    assert.deepEqual(reconciled, { deleted: 0, taste: 0, published: 0 });
     assert.throws(() =>
       run("restore-d1.mjs", [
         "--backup",
