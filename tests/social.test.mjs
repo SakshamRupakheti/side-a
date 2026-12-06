@@ -138,7 +138,10 @@ test(
     const draft = (await req(postPath, a, "PUT", postcard(rev))).data;
     assert.equal((await feed()).length, 0);
     const published = (
-      await req(postPath, a, "PUT", postcard(rev, draft.revision, true))
+      await req(postPath, a, "PUT", {
+        ...postcard(rev, draft.revision, true),
+        caption: 'An editor\'s "<chapter>" & notes',
+      })
     ).data;
     const id = published.id,
       direct = "/p/" + id;
@@ -186,7 +189,19 @@ test(
       );
     const preview = await server.fetch(origin + direct);
     assert.equal(preview.status, 200);
-    assert.match(await preview.text(), /og:title/);
+    const previewText = await preview.text();
+    assert.match(previewText, /og:title/);
+    assert.match(previewText, /&quot;&lt;chapter&gt;&quot; &amp; notes/);
+    assert.doesNotMatch(previewText, /<chapter>/);
+    assert.match(
+      preview.headers.get("Content-Security-Policy"),
+      /script-src 'self'/,
+    );
+    assert.equal(
+      (await req("/people?q=" + encodeURIComponent("reader's journal"))).data
+        .people.length,
+      0,
+    );
     assert.match(preview.headers.get("cache-control"), /no-store/);
     const toggle = async (
       cookie,
@@ -457,7 +472,7 @@ test(
         fixture AS (SELECT printf('voice%04d',n) AS id FROM seq) `;
       // Share one real media identity across synthetic diaries; each owner publishes once.
       const statements = [
-        "INSERT INTO user SELECT id,id,id||'@fixture.invalid',1,NULL,1,1 FROM fixture",
+        "INSERT INTO user(id,name,email,email_verified,image,created_at,updated_at) SELECT id,id,id||'@fixture.invalid',1,NULL,1,1 FROM fixture",
         "INSERT INTO profile(user_id,username,display_name,published,leaderboard_opt_in) SELECT id,id,id,1,1 FROM fixture",
         "INSERT INTO entry(id,owner,media_id,provider,external_id,kind,title,creator,show_name,artwork,status,shared,created_at,updated_at) SELECT id,id,'bulk-1','manual','bulk-1','podcast','Fixture','Fixture','Show','','want',1,'x','x' FROM fixture",
         "INSERT INTO social_post(id,owner,entry_id,created_at,updated_at,published_at,published) SELECT id,id,id,'x','x','2026-01-01T00:00:00.000Z',1 FROM fixture",

@@ -1,4 +1,5 @@
 import { resonance, recordListen } from "./resonance";
+import { privacyJournal } from "./privacy-journal";
 import { saveProgress } from "./playback-progress";
 import { resolvePlayback } from "./playback";
 import { validProgress, webUrl, type Progress } from "../shared/playback";
@@ -36,9 +37,28 @@ export type AppEnv = {
   Variables: { owner: string; signedInAt: Date; email: string; name: string };
 };
 const app = new Hono<AppEnv>();
-app.use("/api/*", async (c, next) => {
+app.use("*", async (c, next) => {
+  await next();
   c.header("Cache-Control", "private, no-store");
   c.header("X-Content-Type-Options", "nosniff");
+  c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  c.header("Referrer-Policy", "no-referrer");
+  c.header("X-Frame-Options", "DENY");
+  if (new URL(c.req.url).protocol === "https:")
+    c.header("Strict-Transport-Security", "max-age=31536000");
+  if (!c.res.headers.has("Content-Security-Policy"))
+    c.header(
+      "Content-Security-Policy",
+      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    );
+});
+app.get("/api/ops/privacy-journal", privacyJournal);
+app.use("*", async (c, next) => {
+  if (c.env.RECOVERY_LOCKED === "true")
+    return c.json({ error: "Recovery verification is in progress." }, 503);
+  await next();
+});
+app.use("/api/*", async (c, next) => {
   if (
     !["GET", "HEAD"].includes(c.req.method) &&
     c.req.header("Origin") !== new URL(c.env.BETTER_AUTH_URL).origin
@@ -46,6 +66,12 @@ app.use("/api/*", async (c, next) => {
     throw new HTTPException(403, {
       message: "Submit changes from the diary website.",
     });
+  if (
+    ["POST", "PUT", "PATCH", "DELETE"].includes(c.req.method) &&
+    c.req.header("Content-Type")?.split(";")[0].trim().toLowerCase() !==
+      "application/json"
+  )
+    throw new HTTPException(415, { message: "Send a JSON request." });
   if (c.req.path.startsWith("/api/u/")) {
     const wait = retryAfter(
       "profile:" + (c.req.header("CF-Connecting-IP") ?? "local"),
@@ -72,6 +98,19 @@ app.use("/api/*", (c, next) =>
 app.on(["POST", "GET"], "/api/auth/*", async (c) => {
   const path = c.req.path.slice("/api/auth".length);
   if (
+    c.req.method === "POST" &&
+    ["/link-social", "/revoke-other-sessions"].includes(path)
+  ) {
+    const data = await auth(c.env).api.getSession({
+      headers: c.req.raw.headers,
+    });
+    if (!data) throw new HTTPException(401, { message: "Sign in first." });
+    if (Date.now() - data.session.createdAt.getTime() > 600_000)
+      throw new HTTPException(403, {
+        message: "Sign out and sign in again to change account security.",
+      });
+  }
+  if (
     c.req.method === "GET" &&
     socialProviders.some((provider) => path === "/callback/" + provider)
   )
@@ -97,11 +136,21 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => {
   if (
     c.req.method === "POST" &&
     (path === "/sign-out" ||
+      path === "/revoke-other-sessions" ||
       (methods(c.env).local &&
         new URL(c.req.url).origin === new URL(c.env.BETTER_AUTH_URL).origin &&
         ["/sign-up/email", "/sign-in/email"].includes(path)))
-  )
-    return auth(c.env).handler(c.req.raw);
+  ) {
+    const response = await auth(c.env).handler(c.req.raw);
+    if (!response.ok || !path.endsWith("/email")) return response;
+    // Local password sign-in uses the same HttpOnly cookie contract as OAuth.
+    const headers = new Headers(response.headers);
+    headers.delete("Content-Length");
+    return Response.json(
+      { success: true },
+      { status: response.status, headers },
+    );
+  }
   throw new HTTPException(404, {
     message: "Authentication route unavailable.",
   });
@@ -234,14 +283,16 @@ app.get("/api/me/playback", async (c) => {
 });
 app.put("/api/me/playback", async (c) => {
   const owner = c.get("owner");
-  const { scope, progress } = await c.req.json<{
-    scope: string;
-    progress: Progress;
-  }>();
+  const { scope, progress } = z
+    .object({
+      scope: z.string().max(128),
+      progress: z.custom<Progress>((value) => validProgress(value as Progress)),
+    })
+    .strict()
+    .parse(await c.req.json());
   if (scope !== (await importScope(owner)))
     return c.json({ error: "Account changed." }, 403);
   if (
-    !validProgress(progress) ||
     progress.updated > Date.now() + 30000 ||
     JSON.stringify(progress).length > 14000
   )
@@ -407,9 +458,14 @@ app.delete("/api/me/entries/:id", async (c) => {
 app.get("/api/me/export", async (c) => {
   const owner = c.get("owner"),
     db = c.env.DB;
+  const wait = retryAfter("export:" + owner, 8);
+  if (wait) {
+    c.header("Retry-After", String(wait));
+    return c.json({ error: "Please wait before exporting again." }, 429);
+  }
   const sources = await db
     .prepare(
-      "SELECT e.id AS entry_id,e.media_id,e.created_at,e.provenance,e.import_key,e.history_evidence,s.provider,s.external_id,s.url FROM entry e JOIN source s ON s.media_id=e.media_id WHERE e.owner=?",
+      "SELECT e.id AS entry_id,e.media_id,e.created_at,e.provenance,e.import_key,e.history_evidence,s.provider,s.external_id,s.url FROM entry e JOIN source s ON s.media_id=e.media_id AND s.provider=e.provider AND s.external_id=e.external_id WHERE e.owner=?",
     )
     .bind(owner)
     .all();

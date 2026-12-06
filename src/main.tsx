@@ -105,27 +105,15 @@ function App() {
   const refresh = useCallback(async () => {
     const version = ++refreshVersion.current;
     setError("");
-    if (isPublic) {
-      const [page, auth] = await Promise.all([
-        api<PublicPage>("/u/" + encodeURIComponent(path.slice(3))),
-        api<Session>("/session"),
-      ]);
-      if (version === refreshVersion.current) {
-        setPub(page);
-        setSession(auth);
-        authOwner.current = auth.user?.email ?? null;
-      }
-      return;
-    }
     const s = await api<Session>("/session");
     if (version !== refreshVersion.current) return;
-    if (authOwner.current !== (s.user?.email ?? null)) {
+    if (authOwner.current !== (s.playbackScope ?? null)) {
       if (authOwner.current) {
         setSelected(undefined);
         setDraft(undefined);
         setModal(null);
       }
-      authOwner.current = s.user?.email ?? null;
+      authOwner.current = s.playbackScope ?? null;
       detailVersion.current++;
       setChange(null);
       setDiary(null);
@@ -133,6 +121,13 @@ function App() {
       featuredKeys.current.clear();
     }
     setSession(s);
+    if (isPublic) {
+      const page = await api<PublicPage>(
+        "/u/" + encodeURIComponent(path.slice(3)),
+      );
+      if (version === refreshVersion.current) setPub(page);
+      return s;
+    }
     if (importing || social) return s;
     if (s.user) {
       const featured = new URLSearchParams(
@@ -307,7 +302,11 @@ function App() {
     setSaved("");
     featuredKeys.current.clear();
     close();
-    localStorage.setItem("suni-session-changed", String(Date.now()));
+    try {
+      localStorage.setItem("suni-session-changed", String(Date.now()));
+    } catch {
+      /* Other tabs also revalidate when they become visible. */
+    }
     void refresh().catch((e) => setError(message(e)));
   }
   useEffect(() => {
@@ -315,10 +314,10 @@ function App() {
       if (e.key === "suni-session-changed") location.reload();
     };
     const check = async () => {
-      if (document.visibilityState !== "visible" || isPublic) return;
+      if (document.visibilityState !== "visible") return;
       try {
         const s = await api<Session>("/session");
-        if ((s.user?.email ?? null) !== authOwner.current) location.reload();
+        if ((s.playbackScope ?? null) !== authOwner.current) location.reload();
       } catch {
         /* Allow offline use of the open view. */
       }
@@ -368,12 +367,17 @@ function App() {
         .querySelector<HTMLElement>("main")
         ?.focus({ preventScroll: true });
     }
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) location.reload();
+    };
+    window.addEventListener("pageshow", restored);
     document.addEventListener("click", follow);
     window.addEventListener("popstate", navigate);
     window.addEventListener("storage", changed);
     document.addEventListener("visibilitychange", check);
     return () => {
       document.removeEventListener("click", follow);
+      window.removeEventListener("pageshow", restored);
       window.removeEventListener("popstate", navigate);
       window.removeEventListener("storage", changed);
       document.removeEventListener("visibilitychange", check);

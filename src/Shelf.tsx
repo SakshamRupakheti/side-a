@@ -162,7 +162,7 @@ export function Discover({
         </form>
         <ErrorText text={act.error} />
       </section>
-      {resonance && (
+      {(resonance || scope) && (
         <Suspense fallback={null}>
           <Resonance
             key={scope || "guest"}
