@@ -153,7 +153,7 @@ export async function metadata(raw: string, env: Partial<Env> = {}) {
     return fallback;
   }
 }
-type Show = { title: string; creator: string; url: string };
+type Show = { title: string; creator: string; url: string; artwork: string };
 function link(raw: string) {
   try {
     return parseSource(raw).url;
@@ -185,7 +185,7 @@ export async function searchShows(term: string, env: Env) {
         "X-Auth-Date": time,
         Authorization: token,
         "User-Agent": "suni-Diary/1.0",
-      })) as { feeds: { title: string; author: string; link: string }[] };
+      })) as { feeds: { title: string; author: string; link: string; image?: string; artwork?: string }[] };
       return {
         source: "Podcast Index",
         results: data.feeds
@@ -194,6 +194,7 @@ export async function searchShows(term: string, env: Env) {
             title: f.title,
             creator: f.author,
             url: link(f.link),
+            artwork: safeArt(f.image || f.artwork || ""),
           }))
           .filter((f) => f.url && f.title),
       };
@@ -214,6 +215,7 @@ export async function searchShows(term: string, env: Env) {
         collectionName: string;
         artistName: string;
         collectionViewUrl: string;
+        artworkUrl100?: string;
       }[];
     };
     const results: Show[] = data.results
@@ -222,6 +224,7 @@ export async function searchShows(term: string, env: Env) {
         title: s.collectionName,
         creator: s.artistName,
         url: link(s.collectionViewUrl),
+        artwork: safeArt(s.artworkUrl100 || ""),
       }))
       .filter((s) => s.url && s.title);
     return { source: "Apple Podcasts", results };
