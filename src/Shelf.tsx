@@ -3,7 +3,7 @@ import { ArrowUpRight, ArrowRight, BookmarkPlus, Search } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 const Resonance = lazy(() => import("./Resonance"));
 import { api, ErrorText, useAction } from "./ui";
-import { formats, rooms, type Draft } from "../shared/diary";
+import { blank, formats, rooms, type Draft } from "../shared/diary";
 import { picks, draftFromPick } from "./picks";
 
 export function Shelf({
@@ -107,9 +107,16 @@ export function Discover({
   signIn: () => void;
 }) {
   const [q, setQ] = useState(""),
+    [mode, setMode] = useState<"episodes" | "shows">("episodes"),
     [result, setResult] = useState<{
       source: string;
-      results: { title: string; creator: string; url: string }[];
+      results: {
+        title: string;
+        creator: string;
+        url: string;
+        show_name?: string;
+        artwork?: string;
+      }[];
     } | null>(null),
     act = useAction();
   return (
@@ -126,19 +133,46 @@ export function Discover({
           <a href="/people">Find listeners</a>
         </p>
         <p>
-          Search the podcast directory, or start with an episode from the shelf.
+          Find podcast episodes directly and save them to your collection without copying a link.
         </p>
+        <div className="catalog-source-switch" role="group" aria-label="Search for">
+          <button
+            type="button"
+            className="button"
+            aria-pressed={mode === "episodes"}
+            onClick={() => {
+              setMode("episodes");
+              setResult(null);
+            }}
+          >
+            Episodes
+          </button>
+          <button
+            type="button"
+            className="button"
+            aria-pressed={mode === "shows"}
+            onClick={() => {
+              setMode("shows");
+              setResult(null);
+            }}
+          >
+            Shows
+          </button>
+        </div>
         <form
           className="searchbar"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!signedIn) {
-              signIn();
-              return;
-            }
             void act.run(async () => {
               setResult(null);
-              setResult(await api("/search?q=" + encodeURIComponent(q)));
+              setResult(
+                await api(
+                  "/search?type=" +
+                    mode +
+                    "&q=" +
+                    encodeURIComponent(q.trim()),
+                ),
+              );
             });
           }}
         >
@@ -148,16 +182,12 @@ export function Discover({
             placeholder="Search for a podcast or creator"
             minLength={2}
             maxLength={100}
-            required={signedIn}
+            required
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
           <button className="button" disabled={act.busy}>
-            {act.busy
-              ? "Searching…"
-              : signedIn
-                ? "Search"
-                : "Sign in to search"}
+            {act.busy ? "Searching…" : "Search"}
           </button>
         </form>
         <ErrorText text={act.error} />
@@ -178,10 +208,10 @@ export function Discover({
           <h2>Directory results</h2>
           <p className="muted">From {result.source}</p>
           {!result.results.length && (
-            <p>No shows found. Try another title or creator.</p>
+            <p>No matches found. Try another episode, show or creator.</p>
           )}
           {result.results.map((s, i) => (
-            <div key={s.url + i}>
+            <div key={s.url + i} className="catalog-result">
               <a
                 className="result"
                 target="_blank"
@@ -190,11 +220,41 @@ export function Discover({
               >
                 <span>
                   <b>{s.title}</b>
-                  <small>{s.creator}</small>
+                  <small>
+                    {s.creator}
+                    {s.show_name && s.show_name !== s.creator
+                      ? " · " + s.show_name
+                      : ""}
+                  </small>
                 </span>
                 <ArrowUpRight />
               </a>
-              <PlayAction item={{ ...s, artwork: "" }} show />
+              <div className="catalog-result-actions">
+                <PlayAction
+                  item={{ ...s, artwork: s.artwork || "" }}
+                  show={mode === "shows"}
+                />
+                {mode === "episodes" && (
+                  <button
+                    type="button"
+                    className="listen-action"
+                    onClick={() =>
+                      save({
+                        ...blank,
+                        import_key: crypto.randomUUID(),
+                        url: s.url,
+                        title: s.title,
+                        creator: s.creator,
+                        show_name: s.show_name || "",
+                        artwork: s.artwork || "",
+                      })
+                    }
+                  >
+                    <BookmarkPlus size={16} />
+                    Save to collection
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </section>
