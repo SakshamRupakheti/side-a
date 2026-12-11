@@ -232,3 +232,58 @@ export async function searchShows(term: string, env: Env) {
     });
   }
 }
+
+/**
+ * Keyless Apple Podcasts episode discovery. An episode is saved using its
+ * documented collection and track IDs rather than a user-pasted URL.
+ * Exact publisher-audio playback remains subject to source verification.
+ */
+export async function searchEpisodes(term: string) {
+  const endpoint = new URL("https://itunes.apple.com/search");
+  endpoint.search = new URLSearchParams({
+    media: "podcast",
+    entity: "podcastEpisode",
+    limit: "12",
+    term,
+  }).toString();
+  try {
+    const data = (await json(endpoint)) as {
+      results?: {
+        collectionId?: number;
+        trackId?: number;
+        trackName?: string;
+        artistName?: string;
+        collectionName?: string;
+        artworkUrl100?: string;
+      }[];
+    };
+    const rows = Array.isArray(data.results) ? data.results : [];
+    const results = rows
+      .filter(
+        (r) =>
+          Number.isSafeInteger(r.collectionId) &&
+          Number.isSafeInteger(r.trackId) &&
+          Number(r.collectionId) > 0 &&
+          Number(r.trackId) > 0 &&
+          typeof r.trackName === "string" &&
+          !!r.trackName.trim(),
+      )
+      .slice(0, 12)
+      .map((r) => ({
+        title: r.trackName!.slice(0, 250),
+        creator: String(r.artistName || "").slice(0, 180),
+        show_name: String(r.collectionName || "").slice(0, 180),
+        artwork: safeArt(String(r.artworkUrl100 || "")),
+        url:
+          "https://podcasts.apple.com/podcast/id" +
+          r.collectionId +
+          "?i=" +
+          r.trackId,
+      }));
+    return { source: "Apple Podcasts", results };
+  } catch {
+    throw new HTTPException(503, {
+      message: "Episode search is temporarily unavailable. Try again later.",
+    });
+  }
+}
