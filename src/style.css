@@ -1428,3 +1428,28 @@ footer {
     padding: 6px 10px;
   }
 }
+
+/* In-app catalog search: clear source selection and touch-friendly save actions. */
+.catalog-source-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.catalog-source-switch .button[aria-pressed="true"] {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #171209;
+}
+.catalog-result {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+}
+.catalog-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 5px;
+}
