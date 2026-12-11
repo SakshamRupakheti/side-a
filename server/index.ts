@@ -13,7 +13,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { auth, methods, type Env } from "./auth";
 import { retryAfter } from "./throttle";
-import { metadata, searchShows, parseSource } from "./providers";
+import { metadata, searchShows, searchEpisodes, parseSource } from "./providers";
 import { socialProviders } from "../shared/sign-in";
 import {
   getProfile,
@@ -166,7 +166,7 @@ const requireSession = createMiddleware<AppEnv>(async (c, next) => {
   const data = await auth(c.env).api.getSession({ headers: c.req.raw.headers });
   if (!data)
     throw new HTTPException(401, { message: "Sign in to open your diary." });
-  const upstream = ["/api/search", "/api/me/metadata"].includes(c.req.path);
+  const upstream = c.req.path === "/api/me/metadata";
   if (upstream && c.env.DISABLE_LOOKUPS === "true")
     return c.json(
       {
@@ -177,8 +177,7 @@ const requireSession = createMiddleware<AppEnv>(async (c, next) => {
     );
   const mutation = c.req.method !== "GET";
   const wait = upstream
-    ? retryAfter("lookup:" + data.user.id, 10) ||
-      (c.req.path === "/api/search" && retryAfter("directory", 18))
+    ? retryAfter("lookup:" + data.user.id, 10)
     : mutation
       ? retryAfter("write:" + data.user.id, 180)
       : 0;
@@ -196,7 +195,6 @@ const requireSession = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 app.use("/api/me/*", requireSession);
-app.use("/api/search", requireSession);
 app.route("/api/me/resonance", resonance);
 app.post("/api/playback", async (c) => {
   if (c.env.DISABLE_LOOKUPS === "true")
@@ -264,9 +262,39 @@ app.put("/api/me/playback", async (c) => {
     resonanceChanged: (await resonanceUpdate) || false,
   });
 });
+// Public, bounded directory search. Cached results are public metadata only.
+const catalogCache = new Map<
+  string,
+  {
+    at: number;
+    result: Awaited<ReturnType<typeof searchEpisodes>> |
+      Awaited<ReturnType<typeof searchShows>>;
+  }
+>();
 app.get("/api/search", async (c) => {
+  if (c.env.DISABLE_LOOKUPS === "true")
+    return c.json({ error: "Directory search is temporarily paused." }, 503);
   const term = z.string().trim().min(2).max(100).parse(c.req.query("q"));
-  return c.json(await searchShows(term, c.env));
+  const type = z.enum(["episodes", "shows"]).default("episodes").parse(c.req.query("type"));
+  const key = type + ":" + term.toLocaleLowerCase();
+  const cached = catalogCache.get(key);
+  if (cached && Date.now() - cached.at < 5 * 60000)
+    return c.json(cached.result);
+  const wait =
+    retryAfter("catalog-ip:" + (c.req.header("CF-Connecting-IP") ?? "local"), 8) ||
+    retryAfter("directory", 18);
+  if (wait) {
+    c.header("Retry-After", String(wait));
+    return c.json({ error: "Too many searches. Try again shortly." }, 429);
+  }
+  const result =
+    type === "episodes"
+      ? await searchEpisodes(term)
+      : await searchShows(term, c.env);
+  if (catalogCache.size >= 32)
+    catalogCache.delete(catalogCache.keys().next().value!);
+  catalogCache.set(key, { at: Date.now(), result });
+  return c.json(result);
 });
 app.put("/api/me/profile", async (c) => {
   const p = profileInput.parse(await c.req.json());

@@ -62,7 +62,7 @@ test(
           .join("; "),
       };
     }
-    await request("/search?q=music", "GET", undefined, "", 401);
+    // Public Explore search now validates queries without requiring a login.\n    // Use an invalid query so this offline journey test never calls Apple.\n    await request("/search?q=m", "GET", undefined, "", 400);
     await request("/me/export", "GET", undefined, "", 401);
     const password = randomBytes(20).toString("hex");
     const signup = async (name) =>
